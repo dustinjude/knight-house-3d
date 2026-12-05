@@ -13,18 +13,20 @@ export const LIGHTING_PRESETS = {
     skyHorizon: 0xffa857,
     fogColor: 0xb86748,
     fogDensity: 0.009,
-    sunColor: 0xffa85e,
-    sunIntensity: 1.65,
-    sunPos: [-28, 11, -22],
-    hemiSky: 0xffbe88,
-    hemiGround: 0x2e2724,
-    hemiIntensity: 0.55,
-    edisonIntensity: 0.55,
-    poolGlow: 0.9,
+    sunColor: 0xffe4c4,
+    sunIntensity: 1.72,
+    sunPos: [-22, 15, -20],
+    hemiSky: 0xbad8ff,
+    hemiGround: 0x352c26,
+    hemiIntensity: 0.60,
+    fillColor: 0xc2dcff,
+    fillIntensity: 0.42,
+    edisonIntensity: 0.52,
+    poolGlow: 0.85,
     djIntensity: 0.45,
     fireIntensity: 1.15,
     asphaltRoughness: 0.74,
-    exposure: 0.96,
+    exposure: 0.97,
     headlights: 0.25,
   },
   '11PM_Rager_Night': {
@@ -873,8 +875,8 @@ export function buildKnightHouseScene(scene, renderer) {
   const hemi = new THREE.HemisphereLight(0xffcfa0, 0x3b3532, 0.85);
   scene.add(hemi);
 
-  const sun = new THREE.DirectionalLight(0xffb978, 2.35);
-  sun.position.set(-28, 12, -22);
+  const sun = new THREE.DirectionalLight(0xffe4c4, 1.72);
+  sun.position.set(-22, 15, -20);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.camera.near = 2;
@@ -885,6 +887,11 @@ export function buildKnightHouseScene(scene, renderer) {
   sun.shadow.camera.bottom = -28;
   sun.shadow.bias = -0.0005;
   scene.add(sun);
+
+  // Opposing cool sky fill (no shadow map cost) so character Skin SSS gets realistic cheek depth
+  const fillLight = new THREE.DirectionalLight(0xc2dcff, 0.42);
+  fillLight.position.set(18, 12, 16);
+  scene.add(fillLight);
 
   const skyUniforms = {
     uTop: {value: new THREE.Color(0x264882)},
@@ -917,26 +924,34 @@ export function buildKnightHouseScene(scene, renderer) {
   );
   scene.add(skyDome);
 
-  // PMREM HDR reflection environment
+  // PMREM HDR reflection environment (studio-balanced softboxes for crisp eye & skin clearcoat catchlights)
   const pmrem = new THREE.PMREMGenerator(renderer);
   let activeEnvRT = null;
   function rebuildEnv(preset) {
+    const isNight = preset.sunIntensity < 0.5;
     const envScene = new THREE.Scene();
-    envScene.background = new THREE.Color(preset.skyMid);
+    envScene.background = new THREE.Color(isNight ? 0x0b1224 : 0x26354a);
     const l1 = new THREE.Mesh(
       new THREE.PlaneGeometry(18, 10),
-      new THREE.MeshBasicMaterial({color: preset.sunColor, side: THREE.DoubleSide}),
+      new THREE.MeshBasicMaterial({color: isNight ? 0x6c90d8 : 0xfff2e0, side: THREE.DoubleSide}),
     );
-    l1.position.set(0, 10, -12);
+    l1.position.set(-10, 10, -10);
     l1.lookAt(0, 0, 0);
     envScene.add(l1);
     const l2 = new THREE.Mesh(
-      new THREE.PlaneGeometry(14, 8),
-      new THREE.MeshBasicMaterial({color: preset.edisonIntensity > 1 ? 0xffaa44 : preset.skyHorizon, side: THREE.DoubleSide}),
+      new THREE.PlaneGeometry(16, 9),
+      new THREE.MeshBasicMaterial({color: isNight ? 0xffb35c : 0xcfe4ff, side: THREE.DoubleSide}),
     );
-    l2.position.set(12, 5, 8);
+    l2.position.set(12, 7, 10);
     l2.lookAt(0, 0, 0);
     envScene.add(l2);
+    const lTop = new THREE.Mesh(
+      new THREE.PlaneGeometry(18, 18),
+      new THREE.MeshBasicMaterial({color: isNight ? 0x182542 : 0xddeeff, side: THREE.DoubleSide}),
+    );
+    lTop.position.set(0, 14, 0);
+    lTop.lookAt(0, 0, 0);
+    envScene.add(lTop);
     const nextRT = pmrem.fromScene(envScene, 0.04);
     scene.environment = nextRT.texture;
     if (activeEnvRT) activeEnvRT.dispose();
@@ -954,6 +969,8 @@ export function buildKnightHouseScene(scene, renderer) {
     sun.color.setHex(p.sunColor);
     sun.intensity = p.sunIntensity;
     sun.position.set(...p.sunPos);
+    fillLight.color.setHex(p.fillColor ?? (p.sunIntensity < 0.5 ? 0x5c85c8 : 0xc8e0ff));
+    fillLight.intensity = p.fillIntensity ?? (p.sunIntensity < 0.5 ? 0.18 : 0.45);
     hemi.color.setHex(p.hemiSky);
     hemi.groundColor.setHex(p.hemiGround);
     hemi.intensity = p.hemiIntensity;

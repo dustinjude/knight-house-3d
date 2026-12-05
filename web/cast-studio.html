@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+<link rel="icon" href="data:," />
+<title>Knight House — 3D Cast Studio</title>
+<style>
+  :root {
+    --bg: #0b0e15;
+    --panel: rgba(14, 19, 30, 0.86);
+    --line: rgba(255, 255, 255, 0.12);
+    --gold: #f0c24b;
+    --cyan: #38e8ff;
+    --text: #f2f5fa;
+    --muted: #9aa7bd;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+    touch-action: none; user-select: none;
+  }
+  #gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  body.clean .hud { display: none !important; }
+
+  .top-bar {
+    position: fixed; top: max(12px, env(safe-area-inset-top)); left: 12px; right: 12px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; z-index: 10;
+    pointer-events: none;
+  }
+  .pill {
+    pointer-events: auto; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 999px; padding: 7px 12px; font-size: 12px; font-weight: 600;
+    color: var(--text); backdrop-filter: blur(12px); text-decoration: none;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .pill b { color: var(--gold); }
+  .pill.link { cursor: pointer; }
+
+  .bottom {
+    position: fixed; left: 12px; right: 12px; bottom: max(14px, env(safe-area-inset-bottom));
+    display: flex; flex-direction: column; gap: 8px; z-index: 10; pointer-events: none;
+  }
+  .row {
+    pointer-events: auto; display: flex; gap: 6px; overflow-x: auto;
+    padding: 6px; border-radius: 14px; background: var(--panel);
+    border: 1px solid var(--line); backdrop-filter: blur(14px);
+    scrollbar-width: none;
+  }
+  .row::-webkit-scrollbar { display: none; }
+  .btn {
+    flex: 0 0 auto; border: 1px solid rgba(255,255,255,0.12);
+    background: rgba(255,255,255,0.05); color: var(--text);
+    border-radius: 10px; padding: 8px 11px; font-size: 12px; font-weight: 600;
+    cursor: pointer; white-space: nowrap;
+  }
+  .btn.active {
+    background: rgba(240, 194, 75, 0.22); border-color: var(--gold); color: var(--gold);
+  }
+  .btn.cyan.active {
+    background: rgba(56, 232, 255, 0.18); border-color: var(--cyan); color: var(--cyan);
+  }
+  .meta {
+    pointer-events: none; text-align: center; font-size: 11px; color: var(--muted);
+    text-shadow: 0 1px 4px rgba(0,0,0,0.8);
+  }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<div class="top-bar hud">
+  <a class="pill link" href="./index.html">← House</a>
+  <div class="pill" id="titlePill"><b>Knight House</b> · Cast Studio</div>
+  <div class="pill" id="statsPill">Loading…</div>
+</div>
+
+<div class="bottom hud">
+  <div class="meta" id="metaLine">Drag to orbit · Pinch to zoom · Meshy-7.5/7 4K PBR + Skin SSS</div>
+  <div class="row" id="castRow"></div>
+  <div class="row" id="ctrlRow">
+    <button class="btn cyan active" data-cam="face">Face</button>
+    <button class="btn cyan" data-cam="bust">Bust</button>
+    <button class="btn cyan" data-cam="full">Full</button>
+    <button class="btn cyan" data-cam="side">Side</button>
+    <button class="btn cyan" data-cam="back">Back</button>
+    <button class="btn" data-anim="Rest">A-Pose</button>
+    <button class="btn active" data-anim="Walk">Walk</button>
+    <button class="btn" data-anim="Run">Run</button>
+    <button class="btn active" data-env="studio">Studio</button>
+    <button class="btn" data-env="miami">Golden</button>
+    <button class="btn" data-env="club">11PM</button>
+    <button class="btn active" id="btnSSS">Skin SSS</button>
+  </div>
+</div>
+
+<script src="vendor/three.min.js"></script>
+<script src="vendor/GLTFLoader.js"></script>
+<script type="module">
+import {createSkinSystem} from './skin-shader.mjs';
+
+const qs = new URLSearchParams(location.search);
+if (qs.get('clean') === '1') document.body.classList.add('clean');
+const manualMode = qs.get('manual') === '1';
+
+const CAST = [
+  {id: 'crew_guy1', label: 'Guy #1', sub: 'Photo #1/#2 Curly Hair · 4K PBR', glb: './models/crew_guy1.glb', walk: './models/crew_guy1-walk.glb', run: './models/crew_guy1-run.glb', height: 1.80, human: true},
+  {id: 'crew_guy2', label: 'Guy #2', sub: 'Photo #1/#2 Athletic · 4K PBR', glb: './models/crew_guy2.glb', walk: './models/crew_guy2-walk.glb', run: './models/crew_guy2-run.glb', height: 1.81, human: true},
+  {id: 'crew_girl1', label: 'Girl #1', sub: 'Photo #1/#3 Dark Hair · 4K PBR', glb: './models/crew_girl1.glb', walk: './models/crew_girl1-walk.glb', run: './models/crew_girl1-run.glb', height: 1.66, human: true},
+  {id: 'sister_a', label: 'Sister A', sub: 'Photo #5 Left (Melanie/Lianna) · 4K PBR', glb: './models/sister_a.glb', walk: './models/sister_a-walk.glb', run: './models/sister_a-run.glb', height: 1.62, human: true},
+  {id: 'sister_b', label: 'Sister B', sub: 'Photo #5 Right (Melanie/Lianna) · 4K PBR', glb: './models/sister_b.glb', walk: './models/sister_b-walk.glb', run: './models/sister_b-run.glb', height: 1.66, human: true},
+  {id: 'julia', label: 'Julia', sub: 'Main Crew · Poolside · 4K PBR', glb: './models/julia.glb', walk: './models/julia-walk.glb', run: './models/julia-run.glb', height: 1.68, human: true},
+  {id: 'grizzly', label: 'Grizzly', sub: 'House Dog · 61-Bone Quadruped', glb: './models/grizzly.glb', walk: null, run: null, height: 0.78, human: false},
+];
+
+const canvas = document.getElementById('gl');
+const renderer = new THREE.WebGLRenderer({canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.5));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.96;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.08, 60);
+
+const skinSystem = createSkinSystem(renderer);
+
+// Exact Holeshot Studio 3-point softbox HDR PMREM lighting
+const pmrem = new THREE.PMREMGenerator(renderer);
+const envScene = new THREE.Scene();
+envScene.background = new THREE.Color(0x0f141e);
+const addPanel = (col, w, h, pos) => {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({color: col, side: THREE.DoubleSide}));
+  m.position.set(...pos);
+  m.lookAt(0, 0, 0);
+  envScene.add(m);
+};
+addPanel(0xe8dfd4, 6, 6, [5, 4.5, 4.5]);
+addPanel(0x9cb8db, 6, 6, [-5, 3.5, 3]);
+addPanel(0xc8daf0, 7, 4, [0, 6.5, -5]);
+scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+
+const keyLight = new THREE.DirectionalLight(0xfff3e6, 1.32);
+keyLight.position.set(1.8, 2.7, 2.6);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(1024, 1024);
+keyLight.shadow.bias = -0.0004;
+scene.add(keyLight);
+
+const fillLight = new THREE.DirectionalLight(0xb8d4ff, 0.58);
+fillLight.position.set(-2.4, 1.8, 1.6);
+scene.add(fillLight);
+
+const rimLight = new THREE.DirectionalLight(0xd4e8ff, 0.95);
+rimLight.position.set(-0.6, 2.3, -2.5);
+scene.add(rimLight);
+
+const hemiLight = new THREE.HemisphereLight(0xd8e6ff, 0x161922, 0.28);
+scene.add(hemiLight);
+
+const floor = new THREE.Mesh(
+  new THREE.CircleGeometry(3.2, 48),
+  new THREE.MeshStandardMaterial({color: 0x121826, roughness: 0.92, metalness: 0.02}),
+);
+floor.rotation.x = -Math.PI / 2;
+floor.receiveShadow = true;
+scene.add(floor);
+
+const ring = new THREE.Mesh(
+  new THREE.RingGeometry(1.15, 1.19, 64),
+  new THREE.MeshBasicMaterial({color: 0xf0c24b, side: THREE.DoubleSide, transparent: true, opacity: 0.45}),
+);
+ring.rotation.x = -Math.PI / 2;
+ring.position.y = 0.004;
+scene.add(ring);
+
+const ENV_PRESETS = {
+  studio: {bg: 0x0d1017, floor: 0x141b2a, key: [0xfff3e6, 1.32, [1.8, 2.7, 2.6]], fill: [0xb8d4ff, 0.58, [-2.4, 1.8, 1.6]], rim: [0xd4e8ff, 0.95, [-0.6, 2.3, -2.5]], hemi: [0xd8e6ff, 0x161922, 0.28], exposure: 0.82},
+  miami:  {bg: 0x132030, floor: 0x111d28, key: [0xffd8b0, 1.75, [2.6, 2.2, 2.3]], fill: [0x8cd8ff, 0.68, [-2.4, 1.6, 1.8]], rim: [0xffa3cc, 0.95, [-1.4, 2.0, -2.6]], hemi: [0xaad8ff, 0x183e48, 0.36], exposure: 0.84},
+  club:   {bg: 0x090712, floor: 0x0c0916, key: [0xffe3cc, 1.45, [1.6, 2.6, 2.4]], fill: [0x38e8ff, 1.05, [-2.5, 1.7, 1.2]], rim: [0xff4fa3, 1.65, [1.8, 2.1, -2.4]], hemi: [0x7058a8, 0x120c1c, 0.24], exposure: 0.90},
+};
+
+function setEnv(name) {
+  const p = ENV_PRESETS[name] || ENV_PRESETS.studio;
+  scene.background = new THREE.Color(p.bg);
+  floor.material.color.setHex(p.floor);
+  keyLight.color.setHex(p.key[0]); keyLight.intensity = p.key[1]; keyLight.position.set(...p.key[2]);
+  fillLight.color.setHex(p.fill[0]); fillLight.intensity = p.fill[1]; fillLight.position.set(...p.fill[2]);
+  rimLight.color.setHex(p.rim[0]); rimLight.intensity = p.rim[1]; rimLight.position.set(...p.rim[2]);
+  hemiLight.color.setHex(p.hemi[0]); hemiLight.groundColor.setHex(p.hemi[1]); hemiLight.intensity = p.hemi[2];
+  renderer.toneMappingExposure = p.exposure;
+  document.querySelectorAll('[data-env]').forEach(b => b.classList.toggle('active', b.dataset.env === name));
+  if (manualMode) renderer.render(scene, camera);
+}
+setEnv('studio');
+
+const orbit = {target: new THREE.Vector3(0, 1.54, 0.03), theta: 0.12, phi: 1.48, radius: 0.64};
+function syncCam() {
+  const sp = Math.sin(orbit.phi);
+  camera.position.set(
+    orbit.target.x + orbit.radius * sp * Math.sin(orbit.theta),
+    orbit.target.y + orbit.radius * Math.cos(orbit.phi),
+    orbit.target.z + orbit.radius * sp * Math.cos(orbit.theta),
+  );
+  camera.lookAt(orbit.target);
+}
+
+let activeEntry = null;
+let activeModel = null;
+let mixer = null;
+let actions = {};
+let activeAnim = 'Walk';
+let modelHeight = 1.7;
+const cache = new Map();
+
+function setCamPreset(name) {
+  const h = modelHeight;
+  const isDog = activeEntry && !activeEntry.human;
+  const presets = isDog ? {
+    face: {target: [0, 0.56, 0.22], theta: 0.22, phi: 1.44, radius: 0.85},
+    bust: {target: [0, 0.45, 0.08], theta: 0.55, phi: 1.40, radius: 1.45},
+    full: {target: [0, 0.40, 0], theta: 0.52, phi: 1.38, radius: 1.95},
+    side: {target: [0, 0.40, 0], theta: Math.PI / 2, phi: 1.46, radius: 1.9},
+    back: {target: [0, 0.40, 0], theta: Math.PI, phi: 1.44, radius: 1.9},
+  } : {
+    face: {target: [0, h * 0.905, 0.03], theta: 0.10, phi: 1.48, radius: 0.60},
+    bust: {target: [0, h * 0.78, 0.02], theta: 0.32, phi: 1.46, radius: 1.18},
+    full: {target: [0, h * 0.52, 0], theta: 0.14, phi: 1.48, radius: 3.15},
+    side: {target: [0, h * 0.54, 0], theta: Math.PI / 2, phi: 1.49, radius: 2.95},
+    back: {target: [0, h * 0.54, 0], theta: Math.PI, phi: 1.49, radius: 3.05},
+  };
+  const p = presets[name] || presets.full;
+  orbit.target.set(...p.target);
+  orbit.theta = p.theta;
+  orbit.phi = p.phi;
+  orbit.radius = p.radius;
+  syncCam();
+  document.querySelectorAll('[data-cam]').forEach(b => b.classList.toggle('active', b.dataset.cam === name));
+  if (manualMode) renderer.render(scene, camera);
+}
+
+async function parseGlbSafe(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
+  const buf = await res.arrayBuffer();
+  const prev = window.createImageBitmap;
+  window.createImageBitmap = undefined;
+  try {
+    return await new Promise((ok, no) => new THREE.GLTFLoader().parse(buf, url, ok, no));
+  } finally {
+    window.createImageBitmap = prev;
+  }
+}
+
+function setAnim(name, timeSec = null) {
+  activeAnim = name;
+  document.querySelectorAll('[data-anim]').forEach(b => b.classList.toggle('active', b.dataset.anim === name));
+  if (!mixer) return;
+  for (const a of Object.values(actions)) a.stop();
+  if (name === 'Rest') {
+    if (activeModel) activeModel.traverse(o => { if (o.isSkinnedMesh && o.skeleton) o.skeleton.pose(); });
+    if (manualMode) renderer.render(scene, camera);
+    return;
+  }
+  const act = actions[name];
+  if (act) {
+    act.reset().play();
+    if (timeSec != null) {
+      mixer.setTime(timeSec);
+      mixer.update(0);
+    }
+  }
+  if (manualMode) renderer.render(scene, camera);
+}
+
+let loadSeq = 0;
+async function loadCharacter(id) {
+  const entry = CAST.find(c => c.id === id) || CAST[0];
+  const seq = ++loadSeq;
+  activeEntry = entry;
+  document.querySelectorAll('[data-cast]').forEach(b => b.classList.toggle('active', b.dataset.cast === entry.id));
+  document.getElementById('statsPill').textContent = 'Loading 4K PBR…';
+  document.getElementById('metaLine').textContent = `${entry.label} · ${entry.sub}`;
+
+  if (activeModel) {
+    scene.remove(activeModel);
+    activeModel = null;
+  }
+  mixer = null;
+  actions = {};
+
+  let cached = cache.get(entry.id);
+  if (!cached) {
+    const t0 = performance.now();
+    const gltf = await parseGlbSafe(entry.glb);
+    const model = gltf.scene;
+    let tris = 0, bones = 0;
+    model.traverse(o => {
+      if (o.isBone) bones++;
+      if (o.isMesh) {
+        o.castShadow = true;
+        o.receiveShadow = true;
+        o.frustumCulled = false;
+        const g = o.geometry;
+        if (g?.index) tris += g.index.count / 3;
+        else if (g?.attributes?.position) tris += g.attributes.position.count / 3;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        if (entry.human) {
+          const up = mats.map(m => (m ? skinSystem.upgradeToSkinMaterial(m, o) : m));
+          o.material = Array.isArray(o.material) ? up : up[0];
+        } else {
+          for (const m of mats) {
+            if (!m) continue;
+            if (m.map) m.map.encoding = THREE.sRGBEncoding;
+            m.envMapIntensity = 0.78;
+          }
+        }
+      }
+    });
+    const box = new THREE.Box3().setFromObject(model);
+    const sz = box.getSize(new THREE.Vector3());
+    const scale = entry.height / Math.max(sz.y, 0.01);
+    model.scale.setScalar(scale);
+    const box2 = new THREE.Box3().setFromObject(model);
+    model.position.set(-(box2.min.x + box2.max.x) / 2, -box2.min.y, -(box2.min.z + box2.max.z) / 2);
+
+    const clips = {};
+    for (const [k, u] of [['Walk', entry.walk], ['Run', entry.run]]) {
+      if (!u) continue;
+      try {
+        const ag = await parseGlbSafe(u);
+        if (ag.animations?.[0]) clips[k] = ag.animations[0];
+      } catch {}
+    }
+    const loadMs = Math.round(performance.now() - t0);
+    cached = {model, clips, stats: {tris: Math.round(tris), bones, loadMs, height: entry.height}};
+    cache.set(entry.id, cached);
+  }
+  if (seq !== loadSeq) return;
+
+  activeModel = cached.model;
+  modelHeight = cached.stats.height;
+  scene.add(activeModel);
+  mixer = new THREE.AnimationMixer(activeModel);
+  for (const [k, c] of Object.entries(cached.clips)) actions[k] = mixer.clipAction(c);
+  document.getElementById('statsPill').textContent = `${cached.stats.tris.toLocaleString()} tris · ${cached.stats.bones} bones`;
+  setAnim(entry.human ? activeAnim : 'Rest');
+  setCamPreset(qs.get('cam') || 'face');
+  return cached.stats;
+}
+
+// Build Cast buttons
+const castRow = document.getElementById('castRow');
+for (const c of CAST) {
+  const b = document.createElement('button');
+  b.className = 'btn';
+  b.dataset.cast = c.id;
+  b.textContent = c.label;
+  b.onclick = () => loadCharacter(c.id);
+  castRow.appendChild(b);
+}
+document.querySelectorAll('[data-cam]').forEach(b => (b.onclick = () => setCamPreset(b.dataset.cam)));
+document.querySelectorAll('[data-anim]').forEach(b => (b.onclick = () => setAnim(b.dataset.anim)));
+document.querySelectorAll('[data-env]').forEach(b => (b.onclick = () => setEnv(b.dataset.env)));
+let sssOn = true;
+document.getElementById('btnSSS').onclick = e => {
+  sssOn = !sssOn;
+  skinSystem.setEnabled(sssOn);
+  e.target.classList.toggle('active', sssOn);
+  if (manualMode) renderer.render(scene, camera);
+};
+
+// Orbit pointer controls
+let dragging = false, lx = 0, ly = 0;
+canvas.addEventListener('pointerdown', e => { dragging = true; lx = e.clientX; ly = e.clientY; });
+window.addEventListener('pointermove', e => {
+  if (!dragging) return;
+  orbit.theta -= (e.clientX - lx) * 0.008;
+  orbit.phi = Math.max(0.25, Math.min(2.85, orbit.phi - (e.clientY - ly) * 0.008));
+  lx = e.clientX; ly = e.clientY;
+  syncCam();
+});
+window.addEventListener('pointerup', () => (dragging = false));
+canvas.addEventListener('wheel', e => {
+  orbit.radius = Math.max(0.42, Math.min(5.5, orbit.radius * (1 + e.deltaY * 0.001)));
+  syncCam();
+}, {passive: true});
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  if (manualMode) renderer.render(scene, camera);
+});
+
+const clock = new THREE.Clock();
+function tick() {
+  requestAnimationFrame(tick);
+  if (manualMode) return;
+  const dt = Math.min(clock.getDelta(), 0.05);
+  if (mixer && activeAnim !== 'Rest') mixer.update(dt);
+  renderer.render(scene, camera);
+}
+if (!manualMode) tick();
+
+window.__studio = {
+  loadCharacter,
+  setCamPreset,
+  setAnim,
+  setEnv,
+  setSSS(on) { skinSystem.setEnabled(on); if (manualMode) renderer.render(scene, camera); },
+  captureDataUrl() { renderer.render(scene, camera); return canvas.toDataURL('image/png'); },
+  castIds: () => CAST.map(c => c.id),
+};
+
+loadCharacter(qs.get('char') || 'crew_guy1');
+</script>
+</body>
+</html>
