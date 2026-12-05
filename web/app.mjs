@@ -1,6 +1,7 @@
-// Knight House Phone-First 3D Runtime (Three.js r128 + Meshy-7 Grizzly + Consequence Director + 30s Pin Debugger).
+// Knight House Phone-First 3D Runtime (Three.js r128 + Meshy-7 Cast & Grizzly + Skin SSS + Consequence Director + 30s Pin Debugger).
 import {buildKnightHouseScene, LIGHTING_PRESETS, ROOM_WAYPOINTS} from './house-builder.mjs';
 import {SpatialPinDebugger} from './pin-debugger.mjs';
+import {createSkinSystem} from './skin-shader.mjs';
 
 const qs = new URLSearchParams(location.search);
 if (qs.get('clean') === '1') document.body.classList.add('clean');
@@ -192,6 +193,105 @@ async function loadGrizzly() {
 
 loadGrizzly();
 
+// --- Photorealistic Skin SSS + Live 3D Cast (Julia — Pool Deck) ---
+const skinSystem = createSkinSystem(renderer);
+const julia = {
+  group: new THREE.Group(),
+  mixer: null,
+  actions: {},
+  activeAnim: 'Rest',
+  loaded: false,
+  modelStats: null,
+  waypoints: [
+    new THREE.Vector3(-2.4, 0.15, -8.1), // Patio slider overlooking pool
+    new THREE.Vector3(2.8, 0.15, -8.1),  // East pool deck near loungers
+    new THREE.Vector3(6.2, 0.15, -13.2), // By firepit
+    new THREE.Vector3(-6.2, 0.15, -13.2),// West pool deck
+  ],
+  wpIndex: 0,
+  strolling: true,
+  pauseTimer: 2.2,
+};
+julia.group.name = 'Julia (Pool Deck)';
+julia.group.position.set(-2.2, 0.15, -8.1);
+julia.group.rotation.y = 0.25;
+scene.add(julia.group);
+
+function setJuliaAnim(name) {
+  julia.activeAnim = name;
+  if (!julia.mixer) return;
+  if (name === 'Rest') {
+    for (const a of Object.values(julia.actions)) a.stop();
+    return;
+  }
+  const next = julia.actions[name];
+  if (!next) return;
+  for (const [k, a] of Object.entries(julia.actions)) {
+    if (k !== name) a.fadeOut(0.2);
+  }
+  next.reset().fadeIn(0.2).play();
+}
+
+async function loadJulia() {
+  try {
+    const gltf = await parseGlbSafe('./models/julia.glb');
+    const model = gltf.scene;
+    let tris = 0;
+    let bones = 0;
+    model.traverse(o => {
+      if (o.isBone) bones++;
+      if (o.isMesh) {
+        o.name = 'Julia (Pool Deck)';
+        o.castShadow = true;
+        o.receiveShadow = true;
+        o.frustumCulled = false;
+        const g = o.geometry;
+        if (g?.index) tris += g.index.count / 3;
+        else if (g?.attributes?.position) tris += g.attributes.position.count / 3;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        const upgraded = mats.map(m => (m ? skinSystem.upgradeToSkinMaterial(m, o) : m));
+        o.material = Array.isArray(o.material) ? upgraded : upgraded[0];
+      }
+    });
+
+    // Normalize height to 1.68m resting cleanly on deck pavers
+    const box = new THREE.Box3().setFromObject(model);
+    const size = box.getSize(new THREE.Vector3());
+    const scale = 1.68 / Math.max(size.y, 0.01);
+    model.scale.setScalar(scale);
+    const box2 = new THREE.Box3().setFromObject(model);
+    model.position.set(
+      -(box2.min.x + box2.max.x) / 2,
+      -box2.min.y,
+      -(box2.min.z + box2.max.z) / 2,
+    );
+
+    julia.group.add(model);
+    julia.loaded = true;
+    julia.modelStats = {tris: Math.round(tris), bones};
+    world.pickables.push(model);
+
+    // Load lightweight Mixamo Walk & Run armature clips (~248 KB each)
+    julia.mixer = new THREE.AnimationMixer(model);
+    for (const [clipName, url] of [['Walk', './models/julia-walk.glb'], ['Run', './models/julia-run.glb']]) {
+      try {
+        const ag = await parseGlbSafe(url);
+        if (ag.animations?.[0]) {
+          julia.actions[clipName] = julia.mixer.clipAction(ag.animations[0]);
+        }
+      } catch {
+        // Optional external clip
+      }
+    }
+    if (julia.actions.Walk) setJuliaAnim('Walk');
+    document.getElementById('statusTag').textContent = `Julia + Grizzly 3D Live`;
+  } catch (err) {
+    console.warn('Julia 3D not yet loaded:', err.message);
+  }
+}
+
+loadJulia();
+
 function setGrizzlyAnim(name) {
   const next = grizzly.actions[name];
   if (!next || next === grizzly.activeAction) return;
@@ -222,6 +322,31 @@ function jumpToRoom(key) {
   const dir = look.clone().sub(player.pos).normalize();
   player.yaw = Math.atan2(-dir.x, -dir.z);
   player.pitch = Math.asin(Math.max(-0.92, Math.min(0.85, dir.y)));
+  syncCamera();
+  if (manualMode) renderer.render(scene, camera);
+}
+
+function lookAtJulia(mode = 'full') {
+  const jp = julia.group.position;
+  player.droneMode = false;
+  world.setCutaway(false);
+  document.getElementById('btnCutaway').classList.remove('active');
+  const fwd = new THREE.Vector3(Math.sin(julia.group.rotation.y), 0, Math.cos(julia.group.rotation.y));
+  if (mode === 'face') {
+    player.pos.copy(jp).addScaledVector(fwd, 0.92);
+    player.pos.y = jp.y + 1.50;
+    const target = new THREE.Vector3(jp.x, jp.y + 1.48, jp.z);
+    const dir = target.sub(player.pos).normalize();
+    player.yaw = Math.atan2(-dir.x, -dir.z);
+    player.pitch = Math.asin(Math.max(-0.85, Math.min(0.85, dir.y)));
+  } else {
+    player.pos.copy(jp).addScaledVector(fwd, 2.55);
+    player.pos.y = jp.y + 1.15;
+    const target = new THREE.Vector3(jp.x, jp.y + 0.95, jp.z);
+    const dir = target.sub(player.pos).normalize();
+    player.yaw = Math.atan2(-dir.x, -dir.z);
+    player.pitch = Math.asin(Math.max(-0.85, Math.min(0.85, dir.y)));
+  }
   syncCamera();
   if (manualMode) renderer.render(scene, camera);
 }
@@ -624,6 +749,10 @@ function renderDrawer() {
 
 // Bottom dock buttons
 document.getElementById('btnPhone').onclick = () => (drawerOpen ? closeDrawer() : openDrawer('actions'));
+document.getElementById('btnJulia').onclick = () => {
+  lookAtJulia('full');
+  sendEvent({actionType: 'custom_say', targetId: 'julia', text: 'Pool deck is ready for tonight!'});
+};
 document.getElementById('btnGrizzly').onclick = () => {
   lookAtGrizzly();
   sendEvent({actionType: 'pet_grizzly', targetId: 'grizzly'});
@@ -636,10 +765,6 @@ document.getElementById('btnCutaway').onclick = () => {
   else if (!on && player.droneMode) jumpToRoom('pool');
 };
 document.getElementById('btnPin').onclick = () => togglePinMode();
-document.getElementById('btnBass').onclick = () => {
-  setLighting('11PM_Rager_Night');
-  sendEvent({actionType: 'crank_bass', targetId: 'roddy'});
-};
 
 updateMetersUI();
 
@@ -667,6 +792,33 @@ function stepFrame(dt) {
     player.pos.x = Math.max(-24, Math.min(24, player.pos.x));
     player.pos.z = Math.max(-24, Math.min(28, player.pos.z));
     syncCamera();
+  }
+
+  // Julia poolside stroll & Mixamo animation update
+  if (julia.loaded && julia.mixer) {
+    if (julia.strolling && julia.activeAnim === 'Walk') {
+      const tw = julia.waypoints[julia.wpIndex];
+      const to = tw.clone().sub(julia.group.position);
+      to.y = 0;
+      const d = to.length();
+      if (julia.pauseTimer > 0) {
+        julia.pauseTimer -= dt;
+      } else if (d < 0.35) {
+        julia.wpIndex = (julia.wpIndex + 1) % julia.waypoints.length;
+        julia.pauseTimer = 3.0;
+      } else {
+        to.normalize();
+        julia.group.position.addScaledVector(to, 1.05 * dt);
+        const gy = Math.atan2(to.x, to.z);
+        let diff = gy - julia.group.rotation.y;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        julia.group.rotation.y += diff * Math.min(1, dt * 5);
+        julia.mixer.update(dt);
+      }
+    } else if (julia.activeAnim !== 'Rest') {
+      julia.mixer.update(dt);
+    }
   }
 
   // Grizzly roaming AI
@@ -750,6 +902,14 @@ window.__kh = {
   setLighting,
   jumpToRoom,
   lookAtGrizzly,
+  lookAtJulia,
+  setJuliaAnim(name, stepSec = 0) {
+    julia.strolling = false;
+    setJuliaAnim(name);
+    if (julia.mixer && stepSec > 0) julia.mixer.update(stepSec);
+    renderer.render(scene, camera);
+  },
+  setSkinEnabled(on) { skinSystem.setEnabled(on); renderer.render(scene, camera); },
   setCutaway(on) { world.setCutaway(on); renderer.render(scene, camera); },
   step(sec = 0.5) { stepFrame(sec); renderer.render(scene, camera); },
   triggerEvent: sendEvent,
@@ -761,6 +921,8 @@ window.__kh = {
   },
   grizzlyLoaded: () => grizzly.loaded,
   grizzlyStats: () => grizzly.modelStats,
+  juliaLoaded: () => julia.loaded,
+  juliaStats: () => julia.modelStats,
   state: () => gameState,
   pins: () => pinDebugger.pins,
   captureDataUrl: () => { renderer.render(scene, camera); return canvas.toDataURL('image/png'); },

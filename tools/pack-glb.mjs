@@ -292,6 +292,103 @@ function cleanRigWeightsAndBridges(gltf, binBuf) {
   ]);
 }
 
+function remapStrayMixamoBones(gltf, binBuf) {
+  if (!gltf.skins?.length || !gltf.meshes?.length) return null;
+  const skin = gltf.skins[0];
+  const prim = gltf.meshes[0].primitives[0];
+  if (!prim?.attributes?.JOINTS_0 || !prim?.attributes?.WEIGHTS_0) return null;
+
+  const rawNames = skin.joints.map(ni => gltf.nodes[ni]?.name || '');
+  const hasMixamo = rawNames.some(n => /^mixamorig:/.test(n));
+  const strayIndices = rawNames.map((n, bi) => (!/^mixamorig:/.test(n) ? bi : -1)).filter(bi => bi >= 0);
+  if (!hasMixamo || !strayIndices.length) return null;
+
+  const readAcc = idx => {
+    const a = gltf.accessors[idx], bv = gltf.bufferViews[a.bufferView];
+    const off = (bv.byteOffset || 0) + (a.byteOffset || 0);
+    const nc = {SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16}[a.type];
+    const T = {5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array}[a.componentType];
+    return {arr: new T(binBuf.buffer, binBuf.byteOffset + off, a.count * nc), a, bv, T, nc};
+  };
+
+  const jntInfo = readAcc(prim.attributes.JOINTS_0);
+  const wgtInfo = readAcc(prim.attributes.WEIGHTS_0);
+  const ibmInfo = readAcc(skin.inverseBindMatrices);
+
+  const bonePos = rawNames.map((_, bi) => {
+    const m = ibmInfo.arr.subarray(bi * 16, bi * 16 + 16);
+    const a00 = m[0], a01 = m[4], a02 = m[8], a03 = m[12];
+    const a10 = m[1], a11 = m[5], a12 = m[9], a13 = m[13];
+    const a20 = m[2], a21 = m[6], a22 = m[10], a23 = m[14];
+    const c00 = a11 * a22 - a12 * a21, c01 = a12 * a20 - a10 * a22, c02 = a10 * a21 - a11 * a20;
+    const c10 = a02 * a21 - a01 * a22, c11 = a00 * a22 - a02 * a20, c12 = a01 * a20 - a00 * a21;
+    const c20 = a01 * a12 - a02 * a11, c21 = a02 * a10 - a00 * a12, c22 = a00 * a11 - a01 * a10;
+    const det = a00 * c00 + a01 * c01 + a02 * c02 || 1;
+    return [
+      -(c00 * a03 + c10 * a13 + c20 * a23) / det,
+      -(c01 * a03 + c11 * a13 + c21 * a23) / det,
+      -(c02 * a03 + c12 * a13 + c22 * a23) / det,
+    ];
+  });
+
+  // Candidate real Mixamo body bones (exclude finger tip bones so forearm stray bones snap to Arm/ForeArm/Hand/Head/Spine)
+  const validTargets = rawNames
+    .map((n, bi) => (/^mixamorig:/.test(n) && !/(Thumb|Index|Middle|Ring|Pinky)/.test(n) ? bi : -1))
+    .filter(bi => bi >= 0);
+
+  const remap = new Map();
+  for (const si of strayIndices) {
+    const sp = bonePos[si];
+    let best = validTargets[0];
+    let bestD = Infinity;
+    for (const ti of validTargets) {
+      const tp = bonePos[ti];
+      const d = Math.hypot(sp[0] - tp[0], sp[1] - tp[1], sp[2] - tp[2]);
+      if (d < bestD) { bestD = d; best = ti; }
+    }
+    remap.set(si, best);
+  }
+
+  const joints = new jntInfo.T(jntInfo.arr);
+  const weights = new wgtInfo.T(wgtInfo.arr);
+  const vCount = jntInfo.a.count;
+  let fixedVerts = 0;
+
+  for (let i = 0; i < vCount; i++) {
+    let touched = false;
+    const acc = new Map();
+    for (let s = 0; s < 4; s++) {
+      let bi = joints[i * 4 + s];
+      const w = weights[i * 4 + s];
+      if (w <= 0) continue;
+      if (remap.has(bi)) {
+        bi = remap.get(bi);
+        touched = true;
+      }
+      acc.set(bi, (acc.get(bi) || 0) + w);
+    }
+    if (!touched) continue;
+    fixedVerts++;
+    const sorted = [...acc.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4);
+    const total = sorted.reduce((sum, e) => sum + e[1], 0) || 1;
+    for (let s = 0; s < 4; s++) {
+      if (s < sorted.length) {
+        joints[i * 4 + s] = sorted[s][0];
+        weights[i * 4 + s] = sorted[s][1] / total;
+      } else {
+        joints[i * 4 + s] = 0;
+        weights[i * 4 + s] = 0;
+      }
+    }
+  }
+
+  console.log(`  fix-stray-bones: remapped ${strayIndices.length} stray non-Mixamo bones across ${fixedVerts} verts`);
+  return new Map([
+    [jntInfo.a.bufferView, Buffer.from(joints.buffer, joints.byteOffset, joints.byteLength)],
+    [wgtInfo.a.bufferView, Buffer.from(weights.buffer, weights.byteOffset, weights.byteLength)],
+  ]);
+}
+
 export function packGlb(inputPath, outputPath, opts = {}) {
   const cfg = {albedo: 4096, normal: 4096, mr: 2048, quality: 92, normalQuality: 95, enhance: false, cleanRig: false, ...opts};
   const buf = readFileSync(inputPath);
@@ -303,7 +400,13 @@ export function packGlb(inputPath, outputPath, opts = {}) {
   const binLen = buf.readUInt32LE(binChunkOffset);
   const binBuf = buf.subarray(binChunkOffset + 8, binChunkOffset + 8 + binLen);
 
-  const patchedBv = cfg.cleanRig ? (cleanRigWeightsAndBridges(gltf, binBuf) || new Map()) : new Map();
+  const patchedBv = new Map();
+  const strayPatch = remapStrayMixamoBones(gltf, binBuf);
+  if (strayPatch) for (const [k, v] of strayPatch) patchedBv.set(k, v);
+  if (cfg.cleanRig) {
+    const cleanPatch = cleanRigWeightsAndBridges(gltf, binBuf);
+    if (cleanPatch) for (const [k, v] of cleanPatch) patchedBv.set(k, v);
+  }
 
   const roles = imageRoles(gltf);
   const imgBvIndices = new Set((gltf.images || []).map(im => im.bufferView).filter(v => v != null));
