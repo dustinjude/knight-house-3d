@@ -924,34 +924,31 @@ export function buildKnightHouseScene(scene, renderer) {
   );
   scene.add(skyDome);
 
-  // PMREM HDR reflection environment (studio-balanced softboxes for crisp eye & skin clearcoat catchlights)
+  // PMREM HDR reflection environment (true >1.0 HDR softboxes for crisp eye & skin clearcoat catchlights)
   const pmrem = new THREE.PMREMGenerator(renderer);
   let activeEnvRT = null;
   function rebuildEnv(preset) {
     const isNight = preset.sunIntensity < 0.5;
     const envScene = new THREE.Scene();
     envScene.background = new THREE.Color(isNight ? 0x0b1224 : 0x26354a);
-    const l1 = new THREE.Mesh(
-      new THREE.PlaneGeometry(18, 10),
-      new THREE.MeshBasicMaterial({color: isNight ? 0x6c90d8 : 0xfff2e0, side: THREE.DoubleSide}),
-    );
-    l1.position.set(-10, 10, -10);
-    l1.lookAt(0, 0, 0);
-    envScene.add(l1);
-    const l2 = new THREE.Mesh(
-      new THREE.PlaneGeometry(16, 9),
-      new THREE.MeshBasicMaterial({color: isNight ? 0xffb35c : 0xcfe4ff, side: THREE.DoubleSide}),
-    );
-    l2.position.set(12, 7, 10);
-    l2.lookAt(0, 0, 0);
-    envScene.add(l2);
-    const lTop = new THREE.Mesh(
-      new THREE.PlaneGeometry(18, 18),
-      new THREE.MeshBasicMaterial({color: isNight ? 0x182542 : 0xddeeff, side: THREE.DoubleSide}),
-    );
-    lTop.position.set(0, 14, 0);
-    lTop.lookAt(0, 0, 0);
-    envScene.add(lTop);
+    const addHdr = (w, h, r, g, b, pos) => {
+      const m = new THREE.Mesh(
+        new THREE.PlaneGeometry(w, h),
+        new THREE.MeshBasicMaterial({color: new THREE.Color().setRGB(r, g, b), side: THREE.DoubleSide}),
+      );
+      m.position.set(...pos);
+      m.lookAt(0, 0, 0);
+      envScene.add(m);
+    };
+    if (isNight) {
+      addHdr(14, 8, 2.8, 2.0, 1.1, [8, 8, -8]);
+      addHdr(12, 8, 0.9, 1.9, 3.2, [-10, 6, 8]);
+      addHdr(16, 16, 0.5, 0.8, 1.5, [0, 14, 0]);
+    } else {
+      addHdr(16, 10, 4.4, 3.7, 3.0, [-10, 10, -10]);
+      addHdr(14, 9, 2.2, 2.7, 3.4, [12, 7, 10]);
+      addHdr(18, 18, 2.8, 3.0, 3.2, [0, 14, 0]);
+    }
     const nextRT = pmrem.fromScene(envScene, 0.04);
     scene.environment = nextRT.texture;
     if (activeEnvRT) activeEnvRT.dispose();

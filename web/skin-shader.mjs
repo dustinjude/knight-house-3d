@@ -72,10 +72,10 @@ export function createSkinSystem(renderer) {
 
   const skinUniforms = {
     uSkinEnabled: {value: 1.0},
-    uSkinSSS: {value: 1.05},
-    uSkinSheen: {value: 0.28},
-    uPoreStrength: {value: 0.25},
-    uPoreScale: {value: 44.0},
+    uSkinSSS: {value: 1.08},
+    uSkinSheen: {value: 0.17},
+    uPoreStrength: {value: 0.30},
+    uPoreScale: {value: 48.0},
     uPoreMap: {value: makeSkinPoreTexture()},
   };
 
@@ -97,10 +97,10 @@ export function createSkinSystem(renderer) {
       aoMap: origMat.aoMap || null,
       roughness: origMat.roughness ?? 1.0,
       metalness: origMat.metalness ?? 1.0,
-      clearcoat: 0.28,
-      clearcoatRoughness: 0.34,
-      reflectivity: 0.55,
-      envMapIntensity: 0.8,
+      clearcoat: 0.17,
+      clearcoatRoughness: 0.44,
+      reflectivity: 0.48,
+      envMapIntensity: 0.85,
       side: origMat.side ?? THREE.FrontSide,
       skinning: Boolean(mesh.isSkinnedMesh),
       vertexTangents: hasVT,
@@ -159,14 +159,12 @@ export function createSkinSystem(renderer) {
         float khSkinActive = khSkin * step(0.5, uSkinEnabled);
         #ifdef CLEARCOAT
           material.clearcoat = uSkinSheen * khSkinActive;
-          material.clearcoatRoughness = mix(0.58, 0.34, khSkinActive);
+          material.clearcoatRoughness = mix(0.62, 0.44, khSkinActive);
         #endif
         if (khSkinActive > 0.01) {
-          material.specularRoughness = mix(
-            material.specularRoughness,
-            clamp(material.specularRoughness * 0.86, 0.36, 0.62),
-            khSkinActive * 0.65
-          );
+          // Enforce natural matte-velvet epidermis roughness floor so Meshy smooth spots never look waxy/plastic
+          float targetRough = clamp(max(material.specularRoughness, 0.48), 0.48, 0.68);
+          material.specularRoughness = mix(material.specularRoughness, targetRough, khSkinActive * 0.78);
         }`
       );
       shader.fragmentShader = shader.fragmentShader.replace(
