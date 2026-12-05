@@ -1,0 +1,15 @@
+{
+  "name": "knight-house",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Knight House — Photorealistic UCF & East Orlando open-world college life sim (Phone-First WebGL 3D + Meshy-7 + SQLite Consequence Director + Lanes + 30s Spatial Pin Debugger)",
+  "scripts": {
+    "start": "node server/index.mjs",
+    "director": "node server/director.mjs",
+    "lanes": "node tools/lanes/daemon.mjs",
+    "meshy": "node tools/meshy.mjs",
+    "pack-glb": "node tools/pack-glb.mjs",
+    "test": "node tests/milestone0.mjs"
+  }
+}

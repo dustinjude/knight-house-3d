@@ -1,0 +1,126 @@
+// Milestone 0 automated verification tests for Knight House (cast_seed, SQLite Consequence Director, Spatial Pins, Lanes daemon).
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {dirname, join, resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {KnightHouseStore} from '../server/director.mjs';
+import {canScheduleJob, LANES} from '../tools/lanes/daemon.mjs';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+let passed = 0;
+
+function test(name, fn) {
+  fn();
+  passed++;
+  console.log(`ok - ${name}`);
+}
+
+test('cast_seed.json defines exactly 36 characters with confirmed house setup & separated Rachels', () => {
+  const seed = JSON.parse(readFileSync(join(ROOT, 'data', 'cast_seed.json'), 'utf8'));
+  assert.equal(seed.characters.length, 36);
+
+  const byId = new Map(seed.characters.map(c => [c.id, c]));
+  assert.equal(byId.size, 36, 'all 36 character IDs must be unique');
+
+  // Confirmed player & 6 bedroom residents + Grizzly
+  assert.equal(byId.get('dustin')?.isPlayer, true);
+  assert.equal(byId.get('kelsey')?.isOwner, true);
+  assert.equal(byId.get('kelsey')?.bedroomNumber, 1);
+  const bedroomOwners = seed.characters.filter(c => c.bedroomNumber != null).map(c => c.id).sort();
+  assert.deepEqual(bedroomOwners, ['dustin', 'jason', 'kelsey', 'roddy', 'taran', 'trevor']);
+  assert.equal(byId.get('grizzly')?.species, 'dog');
+  assert.equal(byId.get('grizzly')?.breed, 'Golden Retriever / Lab mix');
+
+  // Group counts: 30 main crew (29 humans + 1 dog) + 6 Dustin other group
+  assert.equal(seed.characters.filter(c => c.group === 'main_house_crew').length, 30);
+  assert.equal(seed.characters.filter(c => c.group === 'dustin_other_group').length, 6);
+
+  // Two distinct Rachels + Melanie/Lianna sister links
+  assert.ok(byId.has('rachel_main'));
+  assert.ok(byId.has('rachel_dustin'));
+  assert.notEqual(byId.get('rachel_main').group, byId.get('rachel_dustin').group);
+  assert.ok(byId.get('melanie').familyLinks.some(l => l.targetId === 'lianna' && l.relation === 'sister'));
+  assert.ok(byId.get('lianna').familyLinks.some(l => l.targetId === 'melanie' && l.relation === 'sister'));
+});
+
+test('SQLite Consequence Director tracks cross-group collision, Melanie/Lianna sister alliance, Kelsey heat, and persistent clutter', () => {
+  const store = new KnightHouseStore(':memory:');
+  try {
+    const rachelMainBefore = store.state.relationships.rachel_main.trust;
+    const melanieBefore = store.state.relationships.melanie.trust;
+    const liannaBefore = store.state.relationships.lianna.trust;
+
+    // Inviting Dustin's group raises guest count, sets crossGroupPresent, and triggers sister loyalty propagation
+    const inv = store.applyEvent({actionType: 'invite_dustin_group'});
+    assert.equal(inv.rippleEvent, 'Event.CrowdSurge');
+    assert.equal(store.state.crossGroupPresent, true);
+    assert.ok(store.state.relationships.melanie.trust > melanieBefore);
+    assert.ok(store.state.relationships.lianna.trust > liannaBefore, 'Lianna backs sister Melanie');
+    assert.ok(inv.sisterLinkEffect?.sisterId === 'lianna');
+
+    // Targeting rachel_dustin must NOT mutate rachel_main
+    store.applyEvent({actionType: 'custom_say', targetId: 'rachel_dustin', text: 'Hell no, shut up!'});
+    assert.equal(store.state.relationships.rachel_main.trust, rachelMainBefore, 'rachel_main must stay isolated from rachel_dustin');
+
+    // Parking on lawn adds persistent tire tracks & lowers Kelsey patience
+    const kelseyBefore = store.state.meters.kelseyPatience;
+    const lawn = store.applyEvent({actionType: 'park_on_lawn'});
+    assert.equal(lawn.rippleEvent, 'Event.KelseyHouseWarning');
+    assert.ok(store.state.meters.kelseyPatience < kelseyBefore);
+    assert.equal(store.state.clutter.length, 1);
+
+    // Cleanup removes persistent mess & restores Kelsey patience
+    store.applyEvent({actionType: 'cleanup_mess'});
+    assert.equal(store.state.clutter.length, 0);
+
+    // Toss treat triggers Event.GrizzlyChaos
+    const dog = store.applyEvent({actionType: 'toss_treat'});
+    assert.equal(dog.rippleEvent, 'Event.GrizzlyChaos');
+  } finally {
+    store.close();
+  }
+});
+
+test('Spatial Pin Debugger persists KH-PIN-101+ with XYZ coordinates and 30s replay frames in SQLite', () => {
+  const store = new KnightHouseStore(':memory:');
+  try {
+    const pin1 = store.savePin({
+      coords: {x: 1.25, y: 0.4, z: -11.8},
+      lightingPreset: '11PM_Rager_Night',
+      surfaceName: 'Backyard Turquoise Pool',
+      comment: 'Tune caustic shimmer brightness',
+      replayBuffer: [{t: 100, heat: 20}, {t: 200, heat: 38}],
+    });
+    assert.equal(pin1.id, 'KH-PIN-101');
+    assert.equal(pin1.replaySampleCount, 2);
+
+    const pin2 = store.savePin({
+      coords: {x: -4.6, y: 1.1, z: -3.4},
+      lightingPreset: '230AM_Aftermath',
+      surfaceName: 'Aux / DJ Corner',
+      comment: 'Add sub glow',
+    });
+    assert.equal(pin2.id, 'KH-PIN-102');
+
+    const fetched = store.getPin('KH-PIN-101');
+    assert.equal(fetched.coords.z, -11.8);
+    assert.equal(store.listPins().length, 2);
+  } finally {
+    store.close();
+  }
+});
+
+test('Lanes memory-queue scheduler enforces per-lane exclusivity and RAM ceiling', () => {
+  assert.equal(LANES.length, 4);
+  const snap = {totalMb: 8000, freeMb: 4000, usedMb: 4000, budgetMb: 5000, headroomMb: 3500};
+  const active = [{id: 'J1', lane: 'lane-house-lookdev', estMb: 2000}];
+
+  // Same lane blocked
+  assert.equal(canScheduleJob({lane: 'lane-house-lookdev', estMb: 500}, active, snap).ok, false);
+  // Over total budget blocked
+  assert.equal(canScheduleJob({lane: 'lane-ucf-districts', estMb: 3500}, active, snap).ok, false);
+  // Distinct lane within budget allowed
+  assert.equal(canScheduleJob({lane: 'lane-consequence-ai', estMb: 512}, active, snap).ok, true);
+});
+
+console.log(`All ${passed} Knight House Milestone 0 tests passed.`);

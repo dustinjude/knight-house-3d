@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="icon" href="data:," />
+  <title>Knight House · UCF East Orlando 3D Life Sim</title>
+  <style>
+    :root {
+      --bg: #0a0e17;
+      --glass: rgba(13, 18, 30, 0.78);
+      --glass-strong: rgba(11, 15, 26, 0.94);
+      --border: rgba(255, 255, 255, 0.13);
+      --gold: #f0c24b;
+      --cyan: #38e8ff;
+      --pink: #ff3d7f;
+      --green: #38e59c;
+      --text: #f2f5fb;
+      --muted: #98a6bf;
+      --safe-t: env(safe-area-inset-top, 0px);
+      --safe-b: env(safe-area-inset-bottom, 0px);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+      touch-action: none; user-select: none;
+    }
+    #gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+    /* Top HUD */
+    .top-hud {
+      position: fixed; left: 10px; right: 10px; top: calc(8px + var(--safe-t));
+      display: flex; flex-direction: column; gap: 6px; z-index: 20; pointer-events: none;
+    }
+    .top-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; pointer-events: auto; }
+    .brand {
+      display: flex; align-items: center; gap: 8px; padding: 6px 11px;
+      background: var(--glass); border: 1px solid var(--border); border-radius: 999px;
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    }
+    .brand b { color: var(--gold); font-size: 13px; letter-spacing: 0.5px; }
+    .brand span { font-size: 11px; color: var(--muted); }
+    .meters {
+      display: flex; gap: 5px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
+    }
+    .meters::-webkit-scrollbar { display: none; }
+    .pill {
+      padding: 5px 9px; border-radius: 999px; font-size: 11px; font-weight: 600;
+      background: var(--glass); border: 1px solid var(--border); white-space: nowrap;
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    }
+    .pill strong { color: var(--cyan); margin-left: 3px; }
+    .pill.warn strong { color: var(--pink); }
+    .pill.gold strong { color: var(--gold); }
+
+    /* Quick strip (lighting + rooms) */
+    .strip {
+      display: flex; gap: 5px; overflow-x: auto; scrollbar-width: none; pointer-events: auto; padding-bottom: 2px;
+    }
+    .strip::-webkit-scrollbar { display: none; }
+    .chip {
+      border: 1px solid var(--border); background: var(--glass); color: var(--text);
+      border-radius: 999px; padding: 6px 10px; font-size: 11px; font-weight: 600;
+      white-space: nowrap; cursor: pointer; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    }
+    .chip.on { background: rgba(240, 194, 75, 0.22); border-color: var(--gold); color: var(--gold); }
+    .chip.cyan.on { background: rgba(56, 232, 255, 0.2); border-color: var(--cyan); color: var(--cyan); }
+    .chip.pin-on { background: rgba(255, 61, 127, 0.28); border-color: var(--pink); color: #fff; }
+
+    /* Event toast */
+    .toast {
+      position: fixed; left: 12px; right: 12px; bottom: calc(82px + var(--safe-b));
+      background: var(--glass-strong); border: 1px solid rgba(240, 194, 75, 0.4);
+      border-radius: 14px; padding: 10px 12px; z-index: 25;
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      display: none; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+    .toast.show { display: block; }
+    .toast-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
+    .toast-title { font-size: 12px; font-weight: 700; color: var(--gold); }
+    .toast-tag { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: rgba(255, 61, 127, 0.25); color: #ff8eb5; }
+    .toast-body { font-size: 12px; line-height: 1.38; color: var(--text); }
+    .toast-sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+    /* Pin Mode Banner */
+    .pin-banner {
+      position: fixed; left: 50%; transform: translateX(-50%); top: calc(96px + var(--safe-t));
+      background: rgba(255, 61, 127, 0.92); color: #fff; font-size: 12px; font-weight: 700;
+      padding: 7px 14px; border-radius: 999px; z-index: 30; display: none; white-space: nowrap;
+      box-shadow: 0 8px 24px rgba(255, 61, 127, 0.4);
+    }
+    .pin-banner.show { display: block; }
+
+    /* Virtual Joystick (bottom-left) */
+    .joy {
+      position: fixed; left: 16px; bottom: calc(80px + var(--safe-b));
+      width: 92px; height: 92px; border-radius: 50%;
+      background: rgba(15, 21, 35, 0.42); border: 1px solid rgba(255, 255, 255, 0.2);
+      z-index: 18; touch-action: none; transition: opacity 0.15s;
+    }
+    .toast.show ~ .joy, .drawer.open ~ .joy { opacity: 0; pointer-events: none; }
+    .joy-knob {
+      position: absolute; left: 50%; top: 50%; width: 40px; height: 40px;
+      margin: -20px 0 0 -20px; border-radius: 50%;
+      background: rgba(240, 194, 75, 0.78); border: 2px solid #fff; pointer-events: none;
+    }
+
+    /* Bottom Action Dock */
+    .dock {
+      position: fixed; left: 10px; right: 10px; bottom: calc(10px + var(--safe-b));
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; z-index: 26;
+    }
+    .dock-btn {
+      background: var(--glass); border: 1px solid var(--border); color: var(--text);
+      border-radius: 13px; padding: 9px 4px; font-size: 11px; font-weight: 700;
+      cursor: pointer; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+    }
+    .dock-btn span { font-size: 10px; font-weight: 500; color: var(--muted); }
+    .dock-btn.active { border-color: var(--gold); color: var(--gold); background: rgba(240, 194, 75, 0.16); }
+
+    /* Phone / Director Drawer */
+    .drawer {
+      position: fixed; left: 8px; right: 8px; bottom: calc(70px + var(--safe-b));
+      max-height: 62vh; background: var(--glass-strong); border: 1px solid var(--border);
+      border-radius: 18px; z-index: 35; display: none; flex-direction: column; overflow: hidden;
+      backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+    }
+    .drawer.open { display: flex; }
+    .drawer-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 12px; border-bottom: 1px solid var(--border);
+    }
+    .tabs { display: flex; gap: 6px; }
+    .tab {
+      background: transparent; border: 1px solid var(--border); color: var(--muted);
+      border-radius: 999px; padding: 5px 11px; font-size: 11px; font-weight: 700; cursor: pointer;
+    }
+    .tab.on { background: var(--gold); color: #0a0e17; border-color: var(--gold); }
+    .close-btn {
+      background: rgba(255, 255, 255, 0.1); border: 0; color: var(--text);
+      border-radius: 999px; width: 28px; height: 28px; font-size: 16px; cursor: pointer;
+    }
+    .drawer-body { overflow-y: auto; padding: 10px 12px 14px; -webkit-overflow-scrolling: touch; }
+    .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 10px; }
+    .act-btn {
+      text-align: left; padding: 9px 10px; border-radius: 11px;
+      background: rgba(255, 255, 255, 0.06); border: 1px solid var(--border); color: var(--text);
+      font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .act-btn small { display: block; font-size: 10px; font-weight: 500; color: var(--muted); margin-top: 2px; }
+    .say-box { display: flex; gap: 6px; margin-top: 6px; }
+    .say-box select, .say-box input {
+      background: rgba(255, 255, 255, 0.08); border: 1px solid var(--border); color: var(--text);
+      border-radius: 10px; padding: 8px; font-size: 12px;
+    }
+    .say-box input { flex: 1; min-width: 0; }
+    .say-box button {
+      background: var(--gold); color: #0a0e17; border: 0; border-radius: 10px;
+      padding: 0 12px; font-weight: 800; font-size: 12px; cursor: pointer;
+    }
+
+    .cast-filter { display: flex; gap: 5px; margin-bottom: 8px; flex-wrap: wrap; }
+    .cast-card {
+      padding: 8px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.045);
+      border: 1px solid var(--border); margin-bottom: 6px;
+    }
+    .cast-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .cast-name { font-size: 12px; font-weight: 700; }
+    .badge {
+      font-size: 10px; padding: 2px 6px; border-radius: 999px; font-weight: 700;
+      background: rgba(56, 232, 255, 0.16); color: var(--cyan);
+    }
+    .badge.gold { background: rgba(240, 194, 75, 0.2); color: var(--gold); }
+    .badge.pink { background: rgba(255, 61, 127, 0.2); color: #ff8cb4; }
+    .cast-stats { font-size: 11px; color: var(--muted); margin-top: 3px; }
+
+    .pin-card {
+      padding: 9px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border); margin-bottom: 7px; font-size: 11px;
+    }
+    .pin-card b { color: var(--pink); }
+    .pin-actions { display: flex; gap: 6px; margin-top: 6px; }
+    .pin-actions button {
+      font-size: 10px; font-weight: 700; padding: 4px 8px; border-radius: 8px;
+      border: 1px solid var(--border); background: rgba(255, 255, 255, 0.08); color: var(--text); cursor: pointer;
+    }
+
+    /* Clean screenshot mode */
+    body.clean .top-hud, body.clean .dock, body.clean .joy, body.clean .toast, body.clean .drawer, body.clean .pin-banner {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gl"></canvas>
+
+  <div class="top-hud">
+    <div class="top-row">
+      <div class="brand">
+        <b>KNIGHT HOUSE</b>
+        <span id="statusTag">UCF · 6-Bed Hero Cell</span>
+      </div>
+      <div class="meters">
+        <div class="pill gold">Kelsey <strong id="mKelsey">82</strong></div>
+        <div class="pill warn">Heat <strong id="mHeat">18</strong></div>
+        <div class="pill">Party <strong id="mParty">42</strong></div>
+        <div class="pill">Guests <strong id="mGuests">12</strong></div>
+      </div>
+    </div>
+    <div class="strip" id="lightStrip"></div>
+    <div class="strip" id="roomStrip"></div>
+  </div>
+
+  <div class="pin-banner" id="pinBanner">PAUSED · Tap any 3D surface to drop KH-PIN</div>
+
+  <div class="toast" id="toast">
+    <div class="toast-head">
+      <span class="toast-title" id="toastTitle">Knight House</span>
+      <span class="toast-tag" id="toastTag" style="display:none"></span>
+    </div>
+    <div class="toast-body" id="toastBody"></div>
+    <div class="toast-sub" id="toastSub"></div>
+  </div>
+
+  <div class="joy" id="joy" aria-label="Move joystick"><div class="joy-knob" id="joyKnob"></div></div>
+
+  <div class="drawer" id="drawer">
+    <div class="drawer-head">
+      <div class="tabs">
+        <button class="tab on" data-tab="actions">Actions</button>
+        <button class="tab" data-tab="cast">Cast (36)</button>
+        <button class="tab" data-tab="pins">30s Pins</button>
+      </div>
+      <button class="close-btn" id="drawerClose" aria-label="Close">×</button>
+    </div>
+    <div class="drawer-body" id="drawerBody"></div>
+  </div>
+
+  <div class="dock">
+    <button class="dock-btn" id="btnPhone">Phone<span>36 Cast</span></button>
+    <button class="dock-btn" id="btnGrizzly">Grizzly<span>Pet / Find</span></button>
+    <button class="dock-btn" id="btnCutaway">Roof<span>Cutaway</span></button>
+    <button class="dock-btn" id="btnPin">Pin<span>30s Debug</span></button>
+    <button class="dock-btn" id="btnBass">Bass<span>Escalate</span></button>
+  </div>
+
+  <script src="vendor/three.min.js"></script>
+  <script src="vendor/GLTFLoader.js"></script>
+  <script type="module" src="app.mjs"></script>
+</body>
+</html>

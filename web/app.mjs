@@ -1,0 +1,767 @@
+// Knight House Phone-First 3D Runtime (Three.js r128 + Meshy-7 Grizzly + Consequence Director + 30s Pin Debugger).
+import {buildKnightHouseScene, LIGHTING_PRESETS, ROOM_WAYPOINTS} from './house-builder.mjs';
+import {SpatialPinDebugger} from './pin-debugger.mjs';
+
+const qs = new URLSearchParams(location.search);
+if (qs.get('clean') === '1') document.body.classList.add('clean');
+const manualMode = qs.get('manual') === '1';
+
+// Dynamic import of shared Consequence Director core (works both under Node server & static Netlify preview)
+const {createInitialState, evaluateConsequence} = await import(
+  location.pathname.includes('/web/') ? '../server/director-core.mjs' : './shared/director-core.mjs'
+).catch(() => import('./director-core.mjs'));
+
+// --- Renderer setup (ACES Filmic + sRGB + Shadows) ---
+const canvas = document.getElementById('gl');
+const renderer = new THREE.WebGLRenderer({
+  canvas,
+  antialias: true,
+  powerPreference: 'high-performance',
+  preserveDrawingBuffer: true, // Needed for instant Spatial Pin screenshot capture
+});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.5));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 160);
+
+const world = buildKnightHouseScene(scene, renderer);
+
+// --- Load Cast Seed + Hydrate State (Local SQLite API if running, else localStorage standalone) ---
+const STATE_KEY = 'knight_house_state_v1';
+let apiAvailable = false;
+let castSeed = null;
+let gameState = null;
+
+async function initBackend() {
+  try {
+    const r = await fetch('/api/state', {cache: 'no-store'});
+    if (r.ok) {
+      const data = await r.json();
+      apiAvailable = true;
+      gameState = data.state;
+      const cRes = await fetch('/data/cast_seed.json');
+      castSeed = await cRes.json();
+      for (const pin of data.pins || []) world.addPinMarker(pin);
+      return;
+    }
+  } catch {
+    // Static Netlify / standalone mode
+  }
+  const cRes = await fetch('./data/cast_seed.json').catch(() => fetch('/data/cast_seed.json'));
+  castSeed = await cRes.json();
+  try {
+    const saved = JSON.parse(localStorage.getItem(STATE_KEY) || 'null');
+    gameState = saved?.relationships ? saved : createInitialState(castSeed);
+  } catch {
+    gameState = createInitialState(castSeed);
+  }
+}
+
+await initBackend();
+world.syncClutter(gameState.clutter || []);
+
+// --- Grizzly (3D Meshy-7 Quadruped Golden Retriever / Lab Mix) ---
+const grizzly = {
+  group: new THREE.Group(),
+  mixer: null,
+  actions: {},
+  activeAction: null,
+  loaded: false,
+  modelStats: null,
+  waypoints: [
+    new THREE.Vector3(-2.1, 0.14, -1.6), // Living room rug
+    new THREE.Vector3(2.4, 0.14, -0.4),  // Kitchen island
+    new THREE.Vector3(0.4, 0.14, -7.8),  // Patio slider
+    new THREE.Vector3(-6.2, 0.14, -11.8),// Pool deck west
+    new THREE.Vector3(5.4, 0.14, -14.8), // Firepit area
+    new THREE.Vector3(6.4, 0.14, -8.2),  // Pool deck east
+  ],
+  wpIndex: 2,
+  speed: 1.15,
+  pauseTimer: 0,
+  zoomieTimer: 0,
+};
+grizzly.group.name = 'Grizzly (House Dog)';
+grizzly.group.position.set(0.6, 0.14, -7.8);
+scene.add(grizzly.group);
+
+// Fallback visible collar beacon while GLB loads
+const fallbackDog = new THREE.Mesh(
+  new THREE.BoxGeometry(0.45, 0.52, 0.88),
+  new THREE.MeshStandardMaterial({color: 0xd9a14a, roughness: 0.8}),
+);
+fallbackDog.position.y = 0.26;
+fallbackDog.castShadow = true;
+grizzly.group.add(fallbackDog);
+
+async function parseGlbSafe(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
+  const buf = await res.arrayBuffer();
+  // iOS Safari r128 GLTFLoader createImageBitmap workaround
+  const prevBitmap = window.createImageBitmap;
+  window.createImageBitmap = undefined;
+  try {
+    return await new Promise((ok, no) => new THREE.GLTFLoader().parse(buf, url, ok, no));
+  } finally {
+    window.createImageBitmap = prevBitmap;
+  }
+}
+
+async function loadGrizzly() {
+  try {
+    const gltf = await parseGlbSafe('./models/grizzly.glb');
+    const model = gltf.scene;
+    let tris = 0;
+    let bones = 0;
+    model.traverse(o => {
+      if (o.isBone) bones++;
+      if (o.isMesh) {
+        o.name = 'Grizzly (House Dog)';
+        o.castShadow = true;
+        o.receiveShadow = true;
+        o.frustumCulled = false;
+        const g = o.geometry;
+        if (g?.index) tris += g.index.count / 3;
+        else if (g?.attributes?.position) tris += g.attributes.position.count / 3;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        const hasVT = Boolean(g?.attributes?.tangent);
+        for (const m of mats) {
+          if (!m) continue;
+          if (m.map) m.map.encoding = THREE.sRGBEncoding;
+          if (m.normalMap && m.normalScale) {
+            const s = Math.abs(m.normalScale.x || 1);
+            m.normalScale.set(s, hasVT ? s : -s);
+          }
+          m.envMapIntensity = 0.72;
+          m.needsUpdate = true;
+        }
+      }
+    });
+
+    // Normalize Grizzly to realistic Golden/Lab shoulder height (~0.78m total height)
+    const box = new THREE.Box3().setFromObject(model);
+    const size = box.getSize(new THREE.Vector3());
+    const scale = 0.78 / Math.max(size.y, 0.01);
+    model.scale.setScalar(scale);
+    const box2 = new THREE.Box3().setFromObject(model);
+    model.position.set(
+      -(box2.min.x + box2.max.x) / 2,
+      -box2.min.y,
+      -(box2.min.z + box2.max.z) / 2,
+    );
+
+    grizzly.group.remove(fallbackDog);
+    grizzly.group.add(model);
+    grizzly.loaded = true;
+    grizzly.model = model;
+    grizzly.baseY = model.position.y;
+    grizzly.bones = {};
+    grizzly.restRot = {};
+    model.traverse(o => {
+      if (o.isBone && /^joint_(09|10|11|12|30|31|32|33)$/.test(o.name)) {
+        grizzly.bones[o.name] = o;
+        grizzly.restRot[o.name] = o.rotation.clone();
+      }
+    });
+    grizzly.modelStats = {tris: Math.round(tris), bones};
+    world.pickables.push(model);
+
+    if (gltf.animations?.length) {
+      grizzly.mixer = new THREE.AnimationMixer(model);
+      for (const c of gltf.animations) {
+        const key = /run/i.test(c.name) ? 'Run' : 'Walk';
+        if (!grizzly.actions[key]) grizzly.actions[key] = grizzly.mixer.clipAction(c);
+      }
+      if (grizzly.actions.Walk) {
+        grizzly.activeAction = grizzly.actions.Walk;
+        grizzly.activeAction.play();
+      }
+    }
+    document.getElementById('statusTag').textContent = `Grizzly 3D · ${Math.round(tris / 1000)}K · ${bones} bones`;
+  } catch (err) {
+    console.warn('Grizzly GLB fallback active:', err.message);
+  }
+}
+
+loadGrizzly();
+
+function setGrizzlyAnim(name) {
+  const next = grizzly.actions[name];
+  if (!next || next === grizzly.activeAction) return;
+  next.reset().fadeIn(0.22).play();
+  if (grizzly.activeAction) grizzly.activeAction.fadeOut(0.22);
+  grizzly.activeAction = next;
+}
+
+// --- Player & Camera Controller (1st-Person Walk + Floorplan Cutaway Drone) ---
+const player = {
+  pos: new THREE.Vector3(0.0, 1.65, -7.2),
+  yaw: Math.PI, // Facing pool deck
+  pitch: -0.1,
+  droneMode: false,
+  moveX: 0,
+  moveY: 0,
+  keys: {},
+};
+
+function jumpToRoom(key) {
+  const wp = ROOM_WAYPOINTS[key];
+  if (!wp) return;
+  player.pos.set(...wp.pos);
+  player.droneMode = Boolean(wp.cutaway);
+  world.setCutaway(Boolean(wp.cutaway));
+  document.getElementById('btnCutaway').classList.toggle('active', Boolean(wp.cutaway));
+  const look = new THREE.Vector3(...wp.look);
+  const dir = look.clone().sub(player.pos).normalize();
+  player.yaw = Math.atan2(-dir.x, -dir.z);
+  player.pitch = Math.asin(Math.max(-0.92, Math.min(0.85, dir.y)));
+  syncCamera();
+  if (manualMode) renderer.render(scene, camera);
+}
+
+function lookAtGrizzly() {
+  const gp = grizzly.group.position;
+  player.droneMode = false;
+  world.setCutaway(false);
+  document.getElementById('btnCutaway').classList.remove('active');
+  player.pos.set(gp.x + 1.6, 1.35, gp.z + 2.1);
+  const target = new THREE.Vector3(gp.x, gp.y + 0.45, gp.z);
+  const dir = target.clone().sub(player.pos).normalize();
+  player.yaw = Math.atan2(-dir.x, -dir.z);
+  player.pitch = Math.asin(Math.max(-0.85, Math.min(0.85, dir.y)));
+  syncCamera();
+  if (manualMode) renderer.render(scene, camera);
+}
+
+function syncCamera() {
+  camera.position.copy(player.pos);
+  const euler = new THREE.Euler(player.pitch, player.yaw, 0, 'YXZ');
+  camera.quaternion.setFromEuler(euler);
+}
+jumpToRoom('pool');
+
+// --- 30-Second Spatial Pin Debugger ---
+const pinDebugger = new SpatialPinDebugger({
+  maxSeconds: 30,
+  sampleHz: 10,
+  onPinAdded(pin) {
+    world.addPinMarker(pin);
+    showToast(
+      `Saved ${pin.id}`,
+      `Dropped at (${pin.coords.x}, ${pin.coords.y}, ${pin.coords.z}) on ${pin.surfaceName}. Captured ${pin.replaySampleCount} replay frames.`,
+      pin.lightingPreset,
+      '30s SPATIAL PIN',
+    );
+    if (activeTab === 'pins') renderDrawer();
+  },
+});
+
+const raycaster = new THREE.Raycaster();
+async function handlePinTap(clientX, clientY, customComment = null) {
+  const rect = canvas.getBoundingClientRect();
+  const ndc = new THREE.Vector2(
+    ((clientX - rect.left) / rect.width) * 2 - 1,
+    -((clientY - rect.top) / rect.height) * 2 + 1,
+  );
+  raycaster.setFromCamera(ndc, camera);
+  const hits = raycaster.intersectObjects(world.pickables, true);
+  if (!hits.length) return null;
+  const hit = hits[0];
+  let surfaceName = hit.object.name || 'Knight House Surface';
+  let cur = hit.object;
+  while (cur && !cur.name) cur = cur.parent;
+  if (cur?.name) surfaceName = cur.name;
+
+  const comment = customComment ?? (window.prompt(`Spatial Pin on "${surfaceName}" — add note:`, 'Check lighting / prop placement') || 'Spatial inspection pin');
+  renderer.render(scene, camera);
+  const screenshotDataUrl = canvas.toDataURL('image/jpeg', 0.72);
+  const pin = await pinDebugger.createPin({
+    coords: hit.point,
+    camera: {
+      pos: [Number(camera.position.x.toFixed(2)), Number(camera.position.y.toFixed(2)), Number(camera.position.z.toFixed(2))],
+      yaw: Number(player.yaw.toFixed(3)),
+      pitch: Number(player.pitch.toFixed(3)),
+    },
+    lightingPreset: gameState.lightingPreset,
+    surfaceName,
+    comment,
+    screenshotDataUrl,
+    apiAvailable,
+  });
+  togglePinMode(false);
+  return pin;
+}
+
+function togglePinMode(force) {
+  const next = typeof force === 'boolean' ? force : !pinDebugger.pinMode;
+  pinDebugger.setPinMode(next);
+  document.getElementById('pinBanner').classList.toggle('show', next);
+  document.getElementById('btnPin').classList.toggle('active', next);
+}
+
+// --- Touch Look Drag + Virtual Joystick + Keyboard ---
+let lookTouchId = null;
+let lastLookX = 0;
+let lastLookY = 0;
+let pointerDownAt = 0;
+
+canvas.addEventListener('pointerdown', e => {
+  if (pinDebugger.pinMode) {
+    handlePinTap(e.clientX, e.clientY);
+    return;
+  }
+  lookTouchId = e.pointerId;
+  lastLookX = e.clientX;
+  lastLookY = e.clientY;
+  pointerDownAt = performance.now();
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', e => {
+  if (e.pointerId !== lookTouchId || pinDebugger.pinMode) return;
+  const dx = e.clientX - lastLookX;
+  const dy = e.clientY - lastLookY;
+  lastLookX = e.clientX;
+  lastLookY = e.clientY;
+  player.yaw -= dx * 0.0046;
+  player.pitch = Math.max(-1.2, Math.min(1.0, player.pitch - dy * 0.0042));
+  syncCamera();
+});
+canvas.addEventListener('pointerup', e => {
+  if (e.pointerId === lookTouchId) {
+    if (performance.now() - pointerDownAt < 220) {
+      // Quick tap directly on Grizzly pets him!
+      const rect = canvas.getBoundingClientRect();
+      const ndc = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+      raycaster.setFromCamera(ndc, camera);
+      if (raycaster.intersectObject(grizzly.group, true).length) {
+        sendEvent({actionType: 'pet_grizzly', targetId: 'grizzly'});
+      }
+    }
+    lookTouchId = null;
+  }
+});
+
+// Virtual joystick
+const joy = document.getElementById('joy');
+const joyKnob = document.getElementById('joyKnob');
+let joyId = null;
+function updateJoy(cx, cy) {
+  const r = joy.getBoundingClientRect();
+  const dx = cx - (r.left + r.width / 2);
+  const dy = cy - (r.top + r.height / 2);
+  const maxR = 34;
+  const dist = Math.hypot(dx, dy);
+  const clamped = Math.min(dist, maxR);
+  const ang = Math.atan2(dy, dx);
+  const kx = Math.cos(ang) * clamped;
+  const ky = Math.sin(ang) * clamped;
+  joyKnob.style.transform = `translate(${kx}px, ${ky}px)`;
+  player.moveX = kx / maxR;
+  player.moveY = ky / maxR;
+}
+joy.addEventListener('pointerdown', e => {
+  joyId = e.pointerId;
+  joy.setPointerCapture(e.pointerId);
+  updateJoy(e.clientX, e.clientY);
+});
+joy.addEventListener('pointermove', e => { if (e.pointerId === joyId) updateJoy(e.clientX, e.clientY); });
+joy.addEventListener('pointerup', e => {
+  if (e.pointerId !== joyId) return;
+  joyId = null;
+  player.moveX = 0;
+  player.moveY = 0;
+  joyKnob.style.transform = 'translate(0, 0)';
+});
+
+window.addEventListener('keydown', e => {
+  if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+  player.keys[e.code] = true;
+  if (e.code === 'KeyP') togglePinMode();
+});
+window.addEventListener('keyup', e => { player.keys[e.code] = false; });
+
+// --- Consequence Director Integration ---
+let toastTimer = null;
+function showToast(title, body, sub = '', tag = '') {
+  document.getElementById('toastTitle').textContent = title;
+  document.getElementById('toastBody').textContent = body;
+  document.getElementById('toastSub').textContent = sub;
+  const tagEl = document.getElementById('toastTag');
+  if (tag) {
+    tagEl.textContent = tag;
+    tagEl.style.display = 'inline-block';
+  } else {
+    tagEl.style.display = 'none';
+  }
+  const el = document.getElementById('toast');
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 7500);
+}
+
+function updateMetersUI() {
+  const m = gameState.meters;
+  document.getElementById('mKelsey').textContent = m.kelseyPatience;
+  document.getElementById('mHeat').textContent = m.houseHeat;
+  document.getElementById('mParty').textContent = m.partyEnergy;
+  document.getElementById('mGuests').textContent = m.guestCount;
+}
+
+async function sendEvent(packet) {
+  let ev;
+  if (apiAvailable) {
+    try {
+      const r = await fetch('/api/event', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(packet),
+      });
+      const data = await r.json();
+      ev = data.event;
+      gameState = data.state;
+    } catch {
+      ev = evaluateConsequence(gameState, packet);
+    }
+  } else {
+    ev = evaluateConsequence(gameState, packet);
+    try { localStorage.setItem(STATE_KEY, JSON.stringify(gameState)); } catch {}
+  }
+
+  world.syncClutter(gameState.clutter || []);
+  updateMetersUI();
+  if (ev.rippleEvent === 'Event.GrizzlyChaos' || packet.actionType === 'toss_treat') {
+    grizzly.zoomieTimer = 6.5;
+    setGrizzlyAnim('Run');
+  }
+
+  const subParts = [ev.bystanderReaction];
+  if (ev.sisterLinkEffect) subParts.push(`Sister Link: ${ev.sisterLinkEffect.note}`);
+  if (ev.persistentMess) subParts.push(`World Mess Added: ${ev.persistentMess.label}`);
+  showToast(
+    `${ev.targetName} (${ev.newMood})`,
+    ev.dialogue,
+    subParts.filter(Boolean).join(' · '),
+    ev.rippleEvent || '',
+  );
+  if (drawerOpen) renderDrawer();
+  return ev;
+}
+
+// --- Top Lighting & Room Strips ---
+const lightStrip = document.getElementById('lightStrip');
+for (const [key, meta] of Object.entries(LIGHTING_PRESETS)) {
+  const btn = document.createElement('button');
+  btn.className = 'chip' + (key === gameState.lightingPreset ? ' on' : '');
+  btn.textContent = meta.short;
+  btn.dataset.light = key;
+  btn.onclick = () => setLighting(key);
+  lightStrip.appendChild(btn);
+}
+
+function setLighting(key) {
+  const applied = world.applyLighting(key);
+  gameState.lightingPreset = applied;
+  for (const b of lightStrip.querySelectorAll('.chip')) {
+    b.classList.toggle('on', b.dataset.light === applied);
+  }
+  if (apiAvailable) {
+    fetch('/api/lighting', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({preset: applied})}).catch(() => {});
+  }
+  if (manualMode) renderer.render(scene, camera);
+}
+setLighting(gameState.lightingPreset || 'Golden_Hour_PreGame');
+
+const roomStrip = document.getElementById('roomStrip');
+for (const [key, wp] of Object.entries(ROOM_WAYPOINTS)) {
+  const btn = document.createElement('button');
+  btn.className = 'chip cyan';
+  btn.textContent = wp.label;
+  btn.onclick = () => jumpToRoom(key);
+  roomStrip.appendChild(btn);
+}
+
+// --- Phone / Director Drawer ---
+const drawer = document.getElementById('drawer');
+const drawerBody = document.getElementById('drawerBody');
+let drawerOpen = false;
+let activeTab = 'actions';
+let castFilter = 'residents';
+
+function openDrawer(tab) {
+  if (tab) activeTab = tab;
+  drawerOpen = true;
+  drawer.classList.add('open');
+  for (const t of drawer.querySelectorAll('.tab')) t.classList.toggle('on', t.dataset.tab === activeTab);
+  renderDrawer();
+}
+function closeDrawer() {
+  drawerOpen = false;
+  drawer.classList.remove('open');
+}
+for (const t of drawer.querySelectorAll('.tab')) {
+  t.onclick = () => { activeTab = t.dataset.tab; openDrawer(activeTab); };
+}
+document.getElementById('drawerClose').onclick = closeDrawer;
+
+function renderDrawer() {
+  if (activeTab === 'actions') {
+    const actions = [
+      ['pet_grizzly', 'Pet Grizzly', 'Boosts dog loyalty · calms chaos'],
+      ['toss_treat', 'Toss Treat', 'Triggers Grizzly pool-deck zoomies'],
+      ['crank_bass', 'Crank Bass (11PM)', 'Spikes party energy · Kelsey warning'],
+      ['invite_dustin_group', 'Invite Dustin\'s Crew', 'Melanie, Lianna, Izzy, Rachel, Timmy, Gabe'],
+      ['beer_pong_challenge', 'Beer Pong vs Trevor', 'Kitchen island · spawns cup clutter'],
+      ['park_on_lawn', 'Park Truck on Lawn', 'Spawns tire ruts · infuriates Kelsey'],
+      ['cross_group_clash', 'Cross-Group Clash', 'Tests Melanie & Lianna sister backing'],
+      ['spontaneous_road_trip', 'Cocoa Beach Run', 'SR-528 sunrise bonfire impulse trip'],
+      ['cleanup_mess', 'Clean Up House', 'Clears clutter · rebuilds Kelsey trust'],
+    ];
+    const options = Object.values(gameState.relationships)
+      .filter(c => !c.isPlayer)
+      .map(c => `<option value="${c.id}">${c.displayTag}</option>`)
+      .join('');
+    drawerBody.innerHTML = `
+      <div class="action-grid">
+        ${actions.map(([k, l, s]) => `<button class="act-btn" data-act="${k}">${l}<small>${s}</small></button>`).join('')}
+      </div>
+      <div class="say-box">
+        <select id="sayTarget">${options}</select>
+        <input id="sayInput" placeholder="Say or text anything..." />
+        <button id="sayGo">Send</button>
+      </div>
+    `;
+    for (const b of drawerBody.querySelectorAll('[data-act]')) {
+      b.onclick = () => sendEvent({actionType: b.dataset.act});
+    }
+    drawerBody.querySelector('#sayGo').onclick = () => {
+      const targetId = drawerBody.querySelector('#sayTarget').value;
+      const text = drawerBody.querySelector('#sayInput').value.trim();
+      if (!text) return;
+      drawerBody.querySelector('#sayInput').value = '';
+      sendEvent({actionType: 'custom_say', targetId, text});
+    };
+    return;
+  }
+
+  if (activeTab === 'cast') {
+    const all = Object.values(gameState.relationships);
+    const list = all.filter(c => {
+      if (castFilter === 'residents') return c.isResident;
+      if (castFilter === 'dustin') return c.group === 'dustin_other_group' || c.id === 'dustin';
+      if (castFilter === 'main') return c.group === 'main_house_crew';
+      return true;
+    });
+    drawerBody.innerHTML = `
+      <div class="cast-filter">
+        <button class="chip ${castFilter === 'residents' ? 'on' : ''}" data-cf="residents">House + Grizzly (7)</button>
+        <button class="chip ${castFilter === 'dustin' ? 'on' : ''}" data-cf="dustin">Dustin's Group (6)</button>
+        <button class="chip ${castFilter === 'main' ? 'on' : ''}" data-cf="main">Main Crew (30)</button>
+        <button class="chip ${castFilter === 'all' ? 'on' : ''}" data-cf="all">All (36)</button>
+      </div>
+      ${list.map(c => {
+        const badges = [];
+        if (c.isOwner) badges.push('<span class="badge gold">Homeowner · Bed 1</span>');
+        else if (c.isPlayer) badges.push('<span class="badge gold">You · Bed 3</span>');
+        else if (c.species === 'dog') badges.push('<span class="badge gold">House Dog · 3D Live</span>');
+        else if (c.bedroomNumber) badges.push(`<span class="badge">Bed ${c.bedroomNumber}</span>`);
+        if (c.group === 'dustin_other_group') badges.push('<span class="badge pink">Dustin\'s Crew</span>');
+        if (c.familyLinks?.some(l => l.relation === 'sister')) badges.push('<span class="badge pink">Sister Alliance</span>');
+        return `<div class="cast-card">
+          <div class="cast-top"><span class="cast-name">${c.displayTag}</span><div>${badges.join(' ')}</div></div>
+          <div class="cast-stats">Mood: <b>${c.mood}</b> · Trust ${c.trust} · Loyalty ${c.loyalty} · Drama ${c.drama} · ID: <code>${c.id}</code></div>
+        </div>`;
+      }).join('')}
+    `;
+    for (const b of drawerBody.querySelectorAll('[data-cf]')) {
+      b.onclick = () => { castFilter = b.dataset.cf; renderDrawer(); };
+    }
+    return;
+  }
+
+  if (activeTab === 'pins') {
+    const pins = pinDebugger.pins;
+    drawerBody.innerHTML = `
+      <div class="cast-stats" style="margin-bottom:8px">
+        30s Replay Ring Buffer: <b>${pinDebugger.ring.length}/${pinDebugger.maxSamples} frames</b> · Tap <b>Pin</b> on bottom bar to freeze and click any 3D surface.
+      </div>
+      ${pins.length ? pins.map(p => `
+        <div class="pin-card">
+          <div><b>${p.id}</b> · ${p.surfaceName} · ${p.lightingPreset}</div>
+          <div style="color:var(--muted);margin-top:2px">XYZ (${p.coords.x}, ${p.coords.y}, ${p.coords.z}) · ${p.replaySampleCount || 0} replay frames</div>
+          <div style="margin-top:3px">${p.comment}</div>
+          <div class="pin-actions">
+            <button data-copy="${p.id}">Copy ID</button>
+            <button data-dl="${p.id}">Export JSON</button>
+          </div>
+        </div>
+      `).join('') : '<div class="cast-stats">No pins dropped yet. Tap <b>Pin</b> below and touch any wall, pool, or room to save KH-PIN-101.</div>'}
+    `;
+    for (const b of drawerBody.querySelectorAll('[data-copy]')) {
+      b.onclick = () => {
+        navigator.clipboard?.writeText(b.dataset.copy).catch(() => {});
+        showToast('Copied Session ID', `Handoff ID ${b.dataset.copy} ready to paste into chat.`);
+      };
+    }
+    for (const b of drawerBody.querySelectorAll('[data-dl]')) {
+      b.onclick = () => {
+        const json = pinDebugger.exportPinJson(b.dataset.dl);
+        if (!json) return;
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([json], {type: 'application/json'}));
+        a.download = `${b.dataset.dl}.json`;
+        a.click();
+      };
+    }
+  }
+}
+
+// Bottom dock buttons
+document.getElementById('btnPhone').onclick = () => (drawerOpen ? closeDrawer() : openDrawer('actions'));
+document.getElementById('btnGrizzly').onclick = () => {
+  lookAtGrizzly();
+  sendEvent({actionType: 'pet_grizzly', targetId: 'grizzly'});
+};
+document.getElementById('btnCutaway').onclick = () => {
+  const on = world.roofGroup.visible;
+  world.setCutaway(on);
+  document.getElementById('btnCutaway').classList.toggle('active', on);
+  if (on && !player.droneMode) jumpToRoom('drone');
+  else if (!on && player.droneMode) jumpToRoom('pool');
+};
+document.getElementById('btnPin').onclick = () => togglePinMode();
+document.getElementById('btnBass').onclick = () => {
+  setLighting('11PM_Rager_Night');
+  sendEvent({actionType: 'crank_bass', targetId: 'roddy'});
+};
+
+updateMetersUI();
+
+// --- Main Loop ---
+let prevTime = performance.now();
+let elapsed = 0;
+
+function stepFrame(dt) {
+  elapsed += dt;
+  world.updateEnvironment(dt, elapsed, gameState.meters.partyEnergy);
+
+  // Player locomotion
+  let mx = player.moveX;
+  let my = player.moveY;
+  if (player.keys.KeyW || player.keys.ArrowUp) my -= 1;
+  if (player.keys.KeyS || player.keys.ArrowDown) my += 1;
+  if (player.keys.KeyA || player.keys.ArrowLeft) mx -= 1;
+  if (player.keys.KeyD || player.keys.ArrowRight) mx += 1;
+  if (Math.abs(mx) > 0.05 || Math.abs(my) > 0.05) {
+    const spd = (player.droneMode ? 8.0 : 4.2) * dt;
+    const fwd = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+    const right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
+    player.pos.addScaledVector(fwd, -my * spd);
+    player.pos.addScaledVector(right, mx * spd);
+    player.pos.x = Math.max(-24, Math.min(24, player.pos.x));
+    player.pos.z = Math.max(-24, Math.min(28, player.pos.z));
+    syncCamera();
+  }
+
+  // Grizzly roaming AI
+  if (grizzly.zoomieTimer > 0) {
+    grizzly.zoomieTimer -= dt;
+    if (grizzly.zoomieTimer <= 0) setGrizzlyAnim('Walk');
+  }
+  const targetWp = grizzly.waypoints[grizzly.wpIndex];
+  const toWp = targetWp.clone().sub(grizzly.group.position);
+  toWp.y = 0;
+  const dist = toWp.length();
+  if (grizzly.pauseTimer > 0 && grizzly.zoomieTimer <= 0) {
+    grizzly.pauseTimer -= dt;
+  } else if (dist < 0.35) {
+    grizzly.wpIndex = (grizzly.wpIndex + 1) % grizzly.waypoints.length;
+    grizzly.pauseTimer = grizzly.zoomieTimer > 0 ? 0 : 1.6;
+  } else {
+    const spd = grizzly.zoomieTimer > 0 ? 3.2 : grizzly.speed;
+    toWp.normalize();
+    grizzly.group.position.addScaledVector(toWp, spd * dt);
+    const goalYaw = Math.atan2(toWp.x, toWp.z);
+    let diff = goalYaw - grizzly.group.rotation.y;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    grizzly.group.rotation.y += diff * Math.min(1, dt * 6);
+  }
+  if (grizzly.mixer) {
+    grizzly.mixer.update(dt * (grizzly.zoomieTimer > 0 ? 1.5 : 1.0));
+  }
+  if (grizzly.loaded && grizzly.bones) {
+    const wagRate = grizzly.zoomieTimer > 0 ? 15.0 : 7.5;
+    const wagAmp = grizzly.zoomieTimer > 0 ? 0.34 : 0.2;
+    for (const [bn, mult] of [['joint_12', 0.6], ['joint_11', 0.9], ['joint_10', 1.1], ['joint_09', 1.2]]) {
+      const b = grizzly.bones[bn], r0 = grizzly.restRot[bn];
+      if (b && r0) b.rotation.y = r0.y + Math.sin(elapsed * wagRate - mult) * wagAmp * mult;
+    }
+    const neck = grizzly.bones.joint_32, nr0 = grizzly.restRot.joint_32;
+    if (neck && nr0) {
+      neck.rotation.y = nr0.y + Math.sin(elapsed * 1.4) * 0.14;
+      neck.rotation.x = nr0.x + Math.sin(elapsed * 2.4) * 0.05;
+    }
+    const moving = grizzly.pauseTimer <= 0 || grizzly.zoomieTimer > 0;
+    if (grizzly.model) {
+      const stride = moving ? Math.abs(Math.sin(elapsed * (grizzly.zoomieTimer > 0 ? 13 : 8))) * 0.045 : Math.sin(elapsed * 2.2) * 0.008;
+      grizzly.model.position.y = grizzly.baseY + stride;
+    }
+  }
+
+  pinDebugger.recordSample(performance.now(), {
+    playerPos: [Number(player.pos.x.toFixed(2)), Number(player.pos.y.toFixed(2)), Number(player.pos.z.toFixed(2))],
+    yaw: Number(player.yaw.toFixed(2)),
+    lighting: gameState.lightingPreset,
+    heat: gameState.meters.houseHeat,
+    party: gameState.meters.partyEnergy,
+  });
+}
+
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, (now - prevTime) / 1000);
+  prevTime = now;
+  if (!pinDebugger.paused) stepFrame(dt);
+  renderer.render(scene, camera);
+}
+
+if (!manualMode) {
+  requestAnimationFrame(animate);
+} else {
+  renderer.render(scene, camera);
+}
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.render(scene, camera);
+});
+
+// Deterministic verification hooks for headless renders
+window.__kh = {
+  setLighting,
+  jumpToRoom,
+  lookAtGrizzly,
+  setCutaway(on) { world.setCutaway(on); renderer.render(scene, camera); },
+  step(sec = 0.5) { stepFrame(sec); renderer.render(scene, camera); },
+  triggerEvent: sendEvent,
+  openDrawer,
+  closeDrawer,
+  async dropCenterPin(comment) {
+    togglePinMode(true);
+    return handlePinTap(window.innerWidth / 2, window.innerHeight / 2, comment);
+  },
+  grizzlyLoaded: () => grizzly.loaded,
+  grizzlyStats: () => grizzly.modelStats,
+  state: () => gameState,
+  pins: () => pinDebugger.pins,
+  captureDataUrl: () => { renderer.render(scene, camera); return canvas.toDataURL('image/png'); },
+};

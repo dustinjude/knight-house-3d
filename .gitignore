@@ -1,0 +1,7 @@
+node_modules/
+models-raw/
+data/knight_house.sqlite*
+.lanes/
+.pins/
+*.log
+.DS_Store
