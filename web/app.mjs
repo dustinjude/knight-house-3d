@@ -336,6 +336,26 @@ const CAST_SPECS = [
     pos: [7.25, 0.20, 2.55], rotY: Math.PI / 2, phase: 0.54,
     waypoints: [[7.25, 0.20, 2.55], [7.65, 0.20, 1.45], [7.15, 0.20, 3.55]],
   },
+  {
+    id: 'crew_girl8', label: 'Girl #8 (Wine Dress Curvy)', sub: 'Wave 5 Tripo H3.5 8K · Screened Lanai', height: 1.72, rotYOffset: -Math.PI / 2, walkSpeed: 0.92, hasIdle: true,
+    pos: [-1.85, 0.10, -14.1], rotY: 0.28, phase: 0.19,
+    waypoints: [[-1.85, 0.10, -14.1], [-0.45, 0.10, -13.4], [-2.95, 0.10, -14.6]],
+  },
+  {
+    id: 'crew_girl9', label: 'Girl #9 (Vintage Denim)', sub: 'Wave 5 Tripo H3.5 8K · Kitchen & Nook', height: 1.61, rotYOffset: -Math.PI / 2, walkSpeed: 0.91, hasIdle: true,
+    pos: [3.2, 0.20, -4.1], rotY: -0.75, phase: 0.47,
+    waypoints: [[3.2, 0.20, -4.1], [2.2, 0.20, -3.1], [4.1, 0.20, -3.4]],
+  },
+  {
+    id: 'crew_girl10', label: 'Girl #10 (Cobalt & Linen)', sub: 'Wave 5 Tripo H3.5 8K · Huge 2F Balcony', height: 1.69, rotYOffset: -Math.PI / 2, walkSpeed: 0.95, hasIdle: true,
+    pos: [-3.4, 3.40, -8.55], rotY: Math.PI, phase: 0.63,
+    waypoints: [[-3.4, 3.40, -8.55], [-0.5, 3.40, -8.65], [-4.6, 3.40, -8.55]],
+  },
+  {
+    id: 'crew_guy9', label: 'Guy #9 (Miami Linen)', sub: 'Wave 5 Tripo H3.5 8K · Backyard Firepit', height: 1.83, rotYOffset: -Math.PI / 2, walkSpeed: 1.02, hasIdle: true,
+    pos: [-5.6, 0.10, -13.8], rotY: Math.PI * 0.42, phase: 0.37,
+    waypoints: [[-5.6, 0.10, -13.8], [-4.2, 0.10, -12.6], [-6.1, 0.10, -14.8]],
+  },
 ];
 
 const castActors = new Map();
@@ -1001,6 +1021,10 @@ const CAST_QUIPS = {
   crew_guy7: () => 'Memory Mall to Cocoa Beach whenever y\'all say go!',
   crew_girl7: () => 'This new Pioneer DJ booth is insane—play something loud! 🎧',
   crew_guy8: () => 'Charge On! Nobody is beating me on the black-and-gold pong table!',
+  crew_girl8: () => 'This backyard firepit glow + Edison lights is total Miami vibes!',
+  crew_girl9: () => 'Kitchen island snacks are elite—don\'t let Grizzly steal them!',
+  crew_girl10: () => 'Best breeze in East Orlando right here on the 2F Balcony!',
+  crew_guy9: () => 'Who\'s riding in the E46 M3 when we hit SR-528 later?',
   julia: () => 'Best Friday night at 14431 Stamford Cir all semester!',
 };
 

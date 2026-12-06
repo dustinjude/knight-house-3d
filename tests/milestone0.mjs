@@ -223,8 +223,8 @@ test('Wave 3 Tripo H3.5 cast, Tripo CLI tool, and Party Timeline work', () => {
   assert.ok(tripoSrc.includes('v3.5-20261108'), 'tools/tripo.mjs must target Tripo v3.5-20261108');
 
   const appSrc = readFileSync(join(ROOT, 'web/app.mjs'), 'utf8');
-  for (const id of ['crew_girl3', 'crew_girl4', 'crew_girl5', 'crew_girl6', 'crew_guy7', 'crew_girl7', 'crew_guy8']) {
-    assert.ok(appSrc.includes(id), `web/app.mjs must wire Wave 3/4 hero ${id}`);
+  for (const id of ['crew_girl3', 'crew_girl4', 'crew_girl5', 'crew_girl6', 'crew_guy7', 'crew_girl7', 'crew_guy8', 'crew_girl8', 'crew_girl9', 'crew_girl10', 'crew_guy9']) {
+    assert.ok(appSrc.includes(id), `web/app.mjs must wire Wave 3/4/5 hero ${id}`);
   }
   assert.ok(appSrc.includes('toggleCinematicTour'), 'web/app.mjs must wire Cinematic Drone Tour');
   const hbSrc = readFileSync(join(ROOT, 'web/house-builder.mjs'), 'utf8');
