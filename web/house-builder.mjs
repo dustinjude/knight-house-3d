@@ -106,17 +106,17 @@ export const LIGHTING_PRESETS = {
 };
 
 export const ROOM_WAYPOINTS = {
-  exterior: {label: '14431 Front', pos: [5.5, 2.8, 22.8], look: [0.5, 3.6, 3.5], cutaway: 0},
+  exterior: {label: '14431 Front', pos: [4.8, 2.8, 22.8], look: [-0.2, 3.6, 3.5], cutaway: 0},
   lanai: {label: 'Lanai & Yard', pos: [-1.2, 2.2, -16.8], look: [-0.8, 2.6, -7.2], cutaway: 0},
   balcony: {label: '2F Balcony', pos: [-5.8, 5.0, -9.2], look: [2.8, 4.4, -7.6], cutaway: 0},
-  kitchen: {label: 'Granite Kitchen', pos: [4.8, 1.72, 1.4], look: [-1.6, 1.25, -3.2], cutaway: 0},
-  living: {label: 'Family / Hearth', pos: [-1.0, 1.72, 1.2], look: [-6.8, 1.35, -3.2], cutaway: 0},
-  foyer: {label: '2F Foyer', pos: [-1.4, 1.75, 5.7], look: [-1.2, 2.8, 0.2], cutaway: 0},
+  kitchen: {label: 'Kitchen & Nook', pos: [2.4, 1.75, -5.0], look: [4.2, 1.15, 0.8], cutaway: 0},
+  living: {label: 'Main Living Rm', pos: [-0.6, 1.75, -0.4], look: [-2.2, 1.25, -5.2], cutaway: 0},
+  foyer: {label: 'Entry & Stairs', pos: [-3.2, 1.75, 5.9], look: [-0.8, 2.2, 0.8], cutaway: 0},
   kelsey: {label: '2F Master · Kelsey', pos: [-3.2, 5.0, -0.8], look: [-6.8, 4.4, -3.6], cutaway: 0},
   dustin: {label: '2F Bed 3 · Dustin', pos: [2.7, 5.0, -0.6], look: [4.8, 4.3, -3.8], cutaway: 0},
   garage: {label: '3-Car Garage', pos: [17.8, 2.4, 9.2], look: [9.5, 2.2, 2.8], cutaway: 0},
   floor2: {label: '2F Cutaway', pos: [2.0, 21.5, 17.0], look: [-0.5, 3.6, -0.5], cutaway: 1},
-  drone: {label: '1F Cutaway', pos: [2.5, 22.5, 17.5], look: [0.5, 0.5, -0.5], cutaway: 2},
+  drone: {label: '1F Cutaway', pos: [1.8, 22.8, 16.5], look: [0.5, 0.5, -0.2], cutaway: 2},
 };
 
 function makeCanvasTex(w, h, drawFn, repeatX = 1, repeatY = 1, srgb = true) {
@@ -656,9 +656,9 @@ export function buildKnightHouseScene(scene, renderer) {
   sidewalk.receiveShadow = true;
   root.add(sidewalk);
 
-  // Straight Front Walkway from street sidewalk to Front Portico (matching IMG_7948!)
+  // Straight Front Walkway aligned to Front Door on Dustin's sketch (x = -3.4)
   const frontWalk = tag(new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.08, 9.2), concreteMat), 'Front Entry Walkway');
-  frontWalk.position.set(-1.6, 0.04, 11.1);
+  frontWalk.position.set(-3.4, 0.04, 11.1);
   frontWalk.receiveShadow = true;
   root.add(frontWalk);
 
@@ -675,83 +675,90 @@ export function buildKnightHouseScene(scene, renderer) {
   root.add(drivewayApron);
 
   // =========================================================================
-  // 2. FLOOR 1 SLABS, ROOM FLOORS, EXTERIOR & INTERIOR WALLS
+  // 2. FLOOR 1 SLABS, ROOM FLOORS & WALLS (Exact 1-for-1 Match to Dustin's Sketch!)
   // =========================================================================
-  // Main House Slab (x: -8.6..6.4, z: -5.6..7.2) + 3-Car Garage Slab (x: 6.4..12.6, z: -5.6..7.8)
   const mainSlab = tag(new THREE.Mesh(new THREE.BoxGeometry(15.2, 0.16, 13.0), concreteMat), 'House Foundation');
   mainSlab.position.set(-1.1, 0.08, 0.8);
   mainSlab.receiveShadow = true;
   floor1Group.add(mainSlab);
 
-  // Floor 1 Room Surfaces
-  const familyFloor = tag(new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.04, 7.2), woodFloorMat), 'Family Room Floor');
-  familyFloor.position.set(-4.0, 0.17, -1.9);
-  familyFloor.receiveShadow = true;
-  floor1Group.add(familyFloor);
+  // Left Column Floors: Front-Left Living Area + Mid-Left Bath + Back-Left Bedroom
+  const frontLivingFloor = tag(new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.04, 5.4), woodFloorMat), 'Front Living Area Floor');
+  frontLivingFloor.position.set(-6.3, 0.17, 4.2);
+  frontLivingFloor.receiveShadow = true;
+  floor1Group.add(frontLivingFloor);
 
-  const formalLivingFloor = tag(new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.04, 5.2), woodFloorMat), 'Formal Living Floor');
-  formalLivingFloor.position.set(-6.2, 0.17, 4.3);
-  formalLivingFloor.receiveShadow = true;
-  floor1Group.add(formalLivingFloor);
+  const downBathFloor = tag(new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.04, 2.5), tileFloorMat), '1F Bathroom Tile');
+  downBathFloor.position.set(-7.0, 0.17, 0.25);
+  downBathFloor.receiveShadow = true;
+  floor1Group.add(downBathFloor);
 
-  const foyerFloor = tag(new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.04, 5.2), tileFloorMat), '2-Story Foyer Floor');
-  foyerFloor.position.set(-1.1, 0.17, 4.3);
-  foyerFloor.receiveShadow = true;
-  floor1Group.add(foyerFloor);
+  const downBedFloor = tag(new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.04, 4.6), carpetMat), '1F Bedroom Carpet');
+  downBedFloor.position.set(-6.3, 0.17, -3.2);
+  downBedFloor.receiveShadow = true;
+  floor1Group.add(downBedFloor);
 
-  const kitchenFloor = tag(new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.04, 12.2), tileFloorMat), 'Kitchen & Dining Ceramic Tile');
-  kitchenFloor.position.set(3.4, 0.17, 0.7);
-  kitchenFloor.receiveShadow = true;
-  floor1Group.add(kitchenFloor);
+  // Center Column Floors: Entry / Dining Room (front) + Main Living Room (rear center)
+  const centerFloor = tag(new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.04, 12.4), woodFloorMat), 'Center Entry / Dining / Living Floor');
+  centerFloor.position.set(-1.3, 0.17, 0.7);
+  centerFloor.receiveShadow = true;
+  floor1Group.add(centerFloor);
 
-  const garageSlab = tag(new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.14, 13.4), garageFloorMat), '3-Car Garage & Den Slab');
-  garageSlab.position.set(9.5, 0.07, 1.1);
+  // Right-Center Column Floors: Front Laundry + Mid Kitchen + Rear Breakfast Nook
+  const kitchenLaundryFloor = tag(new THREE.Mesh(new THREE.BoxGeometry(5.0, 0.04, 12.4), tileFloorMat), 'Laundry & Kitchen Ceramic Tile');
+  kitchenLaundryFloor.position.set(3.9, 0.17, 0.7);
+  kitchenLaundryFloor.receiveShadow = true;
+  floor1Group.add(kitchenLaundryFloor);
+
+  // Far-Right Column Floor: Side-Entry 3-Car Garage (x = 6.4..12.6, z = -1.8..7.8)
+  const garageSlab = tag(new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.14, 9.8), garageFloorMat), '3-Car Garage Slab');
+  garageSlab.position.set(9.5, 0.07, 2.9);
   garageSlab.receiveShadow = true;
   floor1Group.add(garageSlab);
 
   // --- Floor 1 Exterior Walls ---
-  // Left wall (x = -8.5, z = -5.6..7.0) with fireplace bump-out
   addWallTo(floor1Group, -8.5, 0.16, 0.7, 0.28, 12.6, 'West Stucco Wall (1F)', stuccoMat, H1);
-  // Rear wall (z = -5.5) with wide open slider bay from family room & kitchen to Screened Lanai
-  addWallTo(floor1Group, -6.4, 0.16, -5.5, 4.4, 0.28, 'Rear Wall West (1F)', stuccoMat, H1);
-  addWallTo(floor1Group, 5.2, 0.16, -5.5, 2.4, 0.28, 'Rear Wall East (1F)', stuccoMat, H1);
-  // Glass sliding doors opening to Screened Lanai
-  const sliderFrame = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.14, 0.24), darkMetalMat);
-  sliderFrame.position.set(-0.2, 2.65, -5.5);
+  // Rear wall (z = -5.5): solid behind Back-Left Bedroom, wide sliding glass doors behind Center Living Room & Breakfast Nook!
+  addWallTo(floor1Group, -6.3, 0.16, -5.5, 4.6, 0.28, '1F Bedroom Rear Wall', stuccoMat, H1);
+  addWindowTo(floor1Group, -6.4, 1.85, -5.52, 1.9, 1.55, Math.PI, '1F Bedroom Rear Window');
+  addWallTo(floor1Group, 5.6, 0.16, -5.5, 1.6, 0.28, 'Rear Wall East (1F)', stuccoMat, H1);
+  // Glass sliding doors from Center Living Room & Breakfast Nook out to Screened Lanai
+  const sliderFrame = new THREE.Mesh(new THREE.BoxGeometry(9.0, 0.14, 0.24), darkMetalMat);
+  sliderFrame.position.set(0.4, 2.65, -5.5);
   floor1Group.add(sliderFrame);
-  for (const sx of [-3.2, 2.8]) {
-    const glassDoor = tag(new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.45, 0.07), glassMat), 'Lanai Sliding Glass Door');
+  for (const sx of [-2.8, 3.4]) {
+    const glassDoor = tag(new THREE.Mesh(new THREE.BoxGeometry(2.3, 2.45, 0.07), glassMat), 'Lanai Sliding Glass Door');
     glassDoor.position.set(sx, 1.38, -5.5);
     floor1Group.add(glassDoor);
   }
 
-  // Front wall (z = +6.9) with double mahogany entry doors at x = -1.6
-  addWallTo(floor1Group, -5.8, 0.16, 6.9, 5.6, 0.28, 'Front Wall West (1F)', stuccoMat, H1);
-  addWallTo(floor1Group, 2.8, 0.16, 6.9, 6.8, 0.28, 'Front Wall East (1F)', stuccoMat, H1);
-  // Front entry portico stone wainscot + double mahogany doors
-  const frontStoneL = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.15, 0.34), stoneMat);
-  frontStoneL.position.set(-3.4, 0.74, 6.94);
+  // Front wall (z = +6.9) with Double Front Doors at x = -3.4 (matching Dustin's sketch!)
+  addWallTo(floor1Group, -6.5, 0.16, 6.9, 4.2, 0.28, 'Front Wall West (1F)', stuccoMat, H1);
+  addWallTo(floor1Group, 2.0, 0.16, 6.9, 8.8, 0.28, 'Front Wall East (1F)', stuccoMat, H1);
+  // Front entry portico stone wainscot + double mahogany doors at x = -3.4
+  const frontStoneL = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.15, 0.34), stoneMat);
+  frontStoneL.position.set(-4.95, 0.74, 6.94);
   floor1Group.add(frontStoneL);
-  const frontStoneR = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.15, 0.34), stoneMat);
-  frontStoneR.position.set(0.2, 0.74, 6.94);
+  const frontStoneR = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.15, 0.34), stoneMat);
+  frontStoneR.position.set(-1.85, 0.74, 6.94);
   floor1Group.add(frontStoneR);
 
-  for (const dx of [-2.12, -1.08]) {
+  for (const dx of [-3.92, -2.88]) {
     const door = tag(new THREE.Mesh(new THREE.BoxGeometry(0.98, 2.48, 0.10), mahoganyMat), 'Front Double Entry Door');
     door.position.set(dx, 1.40, 6.92);
     door.castShadow = true;
     floor1Group.add(door);
   }
   const doorHeader = new THREE.Mesh(new THREE.BoxGeometry(2.25, 0.56, 0.14), glassMat);
-  doorHeader.position.set(-1.6, 2.95, 6.92);
+  doorHeader.position.set(-3.4, 2.95, 6.92);
   floor1Group.add(doorHeader);
 
-  // Covered 2-Story Front Entry Portico Porch + Tall White Columns
+  // Covered 2-Story Front Entry Portico Porch + Tall White Columns aligned at x = -3.4
   const porchFloor = tag(new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.18, 2.6), paverMat), 'Front Entry Porch');
-  porchFloor.position.set(-1.6, 0.09, 8.2);
+  porchFloor.position.set(-3.4, 0.09, 8.2);
   porchFloor.receiveShadow = true;
   floor1Group.add(porchFloor);
-  for (const cx of [-3.65, 0.45]) {
+  for (const cx of [-5.45, -1.35]) {
     const colBase = new THREE.Mesh(new THREE.BoxGeometry(0.56, 1.05, 0.56), stoneMat);
     colBase.position.set(cx, 0.62, 9.1);
     colBase.castShadow = true;
@@ -761,39 +768,36 @@ export function buildKnightHouseScene(scene, renderer) {
     colShaft.castShadow = true;
     root.add(colShaft);
   }
-  // Exterior warm porch lantern sconces
   const sconceMat = new THREE.MeshStandardMaterial({color: 0xffd58a, emissive: 0xffb347, emissiveIntensity: 1.4});
-  for (const sx of [-2.95, -0.25]) {
+  for (const sx of [-4.65, -2.15]) {
     const sconce = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.34, 0.18), sconceMat);
     sconce.position.set(sx, 2.25, 7.12);
     floor1Group.add(sconce);
   }
 
-  // Front Windows (1F)
-  addWindowTo(floor1Group, -6.2, 1.85, 6.92, 2.2, 1.65, 0, 'Formal Living Window');
-  addWindowTo(floor1Group, 3.4, 1.85, 6.92, 2.2, 1.65, 0, 'Formal Dining Window');
-  addWindowTo(floor1Group, -8.52, 1.85, 4.2, 1.8, 1.55, Math.PI / 2, 'West Living Window');
-  addWindowTo(floor1Group, -8.52, 1.85, -0.4, 1.8, 1.55, Math.PI / 2, 'West Family Window');
+  // Front & West Windows (1F)
+  addWindowTo(floor1Group, -6.7, 1.85, 6.92, 1.9, 1.65, 0, 'Front Living Area Window');
+  addWindowTo(floor1Group, 0.1, 1.85, 6.92, 2.1, 1.65, 0, 'Formal Dining Window');
+  addWindowTo(floor1Group, 4.1, 1.85, 6.92, 1.6, 1.45, 0, 'Laundry Front Window');
+  addWindowTo(floor1Group, -8.52, 1.85, 4.2, 1.8, 1.55, Math.PI / 2, 'West Living Area Window');
+  addWindowTo(floor1Group, -8.52, 1.85, -3.2, 1.8, 1.55, Math.PI / 2, 'West 1F Bedroom Window');
 
-  // --- Side-Entry 3-Car Garage Wing + Downstairs Den/Bed 6 & Laundry (x = 6.3..12.6) ---
-  addWallTo(floor1Group, 6.3, 0.16, 1.1, 0.26, 13.2, 'House-Garage Firewall', stuccoMat, H1);
+  // --- Side-Entry 3-Car Garage Wing (Far-Right Column: x = 6.3..12.6, z = -1.8..7.7) ---
+  addWallTo(floor1Group, 6.3, 0.16, 0.7, 0.26, 12.6, 'House-Garage Firewall', stuccoMat, H1);
   addWallTo(floor1Group, 9.45, 0.16, 7.7, 6.4, 0.28, 'Garage Front Wall (1F)', stuccoMat, H1);
-  addWallTo(floor1Group, 9.45, 0.16, -5.5, 6.4, 0.28, 'Den/Laundry Rear Wall', stuccoMat, H1);
-  addWallTo(floor1Group, 9.45, 0.16, -1.6, 6.2, 0.22, 'Garage-Den Partition', interiorWallMat, H1);
-  // Right wall of Den (z = -5.5..-1.6)
-  addWallTo(floor1Group, 12.55, 0.16, -3.55, 0.28, 4.1, 'Den East Stucco Wall', stuccoMat, H1);
-  addWindowTo(floor1Group, 12.56, 1.85, -3.6, 1.6, 1.45, Math.PI / 2, 'Bed 6 / Den Window');
-  // Front-facing decorative windows on garage front wall (faces street)
+  addWallTo(floor1Group, 9.45, 0.16, -1.8, 6.4, 0.28, 'Garage Rear Wall', stuccoMat, H1);
+  // Front-facing decorative windows on garage front wall (faces Stamford Cir)
   addWindowTo(floor1Group, 8.2, 1.85, 7.72, 1.4, 1.35, 0, 'Garage Front Window L');
   addWindowTo(floor1Group, 10.7, 1.85, 7.72, 1.4, 1.35, 0, 'Garage Front Window R');
+  // Rear kitchen side window looking east behind garage
+  addWindowTo(floor1Group, 6.32, 1.85, -3.8, 1.6, 1.45, Math.PI / 2, 'Breakfast Nook East Window');
 
   // Side-Entry 3-Car Garage Doors facing +X (toward the Cul-de-Sac!)
   addWallTo(floor1Group, 12.55, 0.16, 7.2, 0.28, 1.1, 'Garage Pier North', stuccoMat, H1);
   addWallTo(floor1Group, 12.55, 0.16, 3.8, 0.28, 0.55, 'Garage Pier Mid', stuccoMat, H1);
-  addWallTo(floor1Group, 12.55, 0.16, -1.2, 0.28, 0.85, 'Garage Pier South', stuccoMat, H1);
-  // Garage header beam across top
-  addWallTo(floor1Group, 12.55, 2.58, 3.0, 0.28, 9.4, 'Garage Header Beam', stuccoMat, 0.82);
-  // 2-Car Wide Door + 1-Car Single Door (3-Car Total!)
+  addWallTo(floor1Group, 12.55, 0.16, -1.35, 0.28, 0.95, 'Garage Pier South', stuccoMat, H1);
+  addWallTo(floor1Group, 12.55, 2.58, 2.95, 0.28, 9.6, 'Garage Header Beam', stuccoMat, 0.82);
+
   const garageDoorMat = new THREE.MeshStandardMaterial({color: 0xd9d2c5, roughness: 0.68, envMapIntensity: 0.22});
   const doorDouble = tag(new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.38, 4.45), garageDoorMat), '3-Car Garage Double Door');
   doorDouble.position.set(12.55, 1.34, 1.35);
@@ -801,7 +805,6 @@ export function buildKnightHouseScene(scene, renderer) {
   const doorSingle = tag(new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.38, 2.55), garageDoorMat), '3-Car Garage Single Door');
   doorSingle.position.set(12.55, 1.34, 5.45);
   floor1Group.add(doorSingle);
-  // Garage carriage panel horizontal ribs + top glass lites
   for (const [dz, dw] of [[1.35, 4.35], [5.45, 2.45]]) {
     for (const ry of [0.65, 1.25, 1.85]) {
       const rib = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.04, dw), darkMetalMat);
@@ -812,115 +815,111 @@ export function buildKnightHouseScene(scene, renderer) {
     lite.position.set(12.58, 2.24, dz);
     floor1Group.add(lite);
   }
-  // Coach lights on garage piers
   for (const lz of [-1.05, 3.8, 7.1]) {
     const cl = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.32, 0.18), sconceMat);
     cl.position.set(12.74, 2.15, lz);
     floor1Group.add(cl);
   }
 
-  // Interior Partitions (1F)
-  addWallTo(floor1Group, -4.1, 0.16, 4.8, 0.18, 4.0, 'Foyer-Living Partition', interiorWallMat, H1);
-  addWallTo(floor1Group, 1.4, 0.16, 5.1, 0.18, 3.4, 'Foyer-Dining Partition', interiorWallMat, H1);
-  // Downstairs Bed 6 (Den/Office · Jason) + Bath 3 + Laundry behind garage
-  addWallTo(floor1Group, 9.6, 0.16, -3.55, 0.18, 3.8, 'Den-Laundry Wall', interiorWallMat, H1);
-  addBedTo(floor1Group, 11.1, 0.16, -3.6, 'Bed 6 · Jason (Den/Office)', 0x3b6e8c, -Math.PI / 2, false);
-  addRoomSignTo(floor1Group, 11.0, 2.35, -5.25, 'BED 6 · JASON', '1F DEN / OFFICE', 0);
-
-  // Laundry Room appliances (x = 6.6..9.4, z = -5.3..-1.8)
-  for (const lx of [7.2, 8.1]) {
-    const washer = tag(new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.96, 0.78), cabinetMat), 'Washer / Dryer');
-    washer.position.set(lx, 0.64, -4.85);
-    floor1Group.add(washer);
-  }
-
   // =========================================================================
-  // 3. FLOOR 1 SIGNATURE INTERIORS: OPEN GRANITE KITCHEN, FIREPLACE FAMILY ROOM, STAIRS
+  // 3. FLOOR 1 INTERIOR WALLS & ROOMS (Exact Layout from Dustin's Sketch!)
   // =========================================================================
-  // --- Open Remodeled Kitchen (x = 0.6..6.1, z = -5.2..1.6) ---
-  // Back & Side Counters + Granite Tops + White Shaker Cabinets
-  const backCounter = tag(new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.92, 5.8), cabinetMat), 'Kitchen Cabinets');
-  backCounter.position.set(5.75, 0.62, -2.1);
-  backCounter.castShadow = true;
-  floor1Group.add(backCounter);
-  const backGranite = tag(new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.08, 5.9), graniteMat), 'Kitchen Granite Counter');
-  backGranite.position.set(5.73, 1.10, -2.1);
-  floor1Group.add(backGranite);
+  // --- LEFT COLUMN: Front-Left Living Area | Mid-Left Bath | Back-Left Bedroom ---
+  // Mid-Left Bath enclosure (x = -8.4..-5.5, z = -1.0..+1.5)
+  addWallTo(floor1Group, -7.0, 0.16, 1.5, 3.0, 0.18, 'Bath-FrontLiving Wall', interiorWallMat, H1);
+  addWallTo(floor1Group, -6.3, 0.16, -1.0, 4.4, 0.18, 'Bath-Bedroom Wall', interiorWallMat, H1);
+  addWallTo(floor1Group, -5.5, 0.16, 0.65, 0.18, 1.7, 'Bath East Wall', interiorWallMat, H1);
+  // Bath Vanity + Tub/Shower
+  const bath1Vanity = tag(new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.88, 1.35), cabinetMat), '1F Bathroom Vanity');
+  bath1Vanity.position.set(-8.05, 0.60, 0.75);
+  floor1Group.add(bath1Vanity);
+  const bath1Top = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.07, 1.40), graniteMat);
+  bath1Top.position.set(-8.05, 1.06, 0.75);
+  floor1Group.add(bath1Top);
+  const bath1Tub = tag(new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.56, 0.82), cabinetMat), '1F Tub / Shower');
+  bath1Tub.position.set(-7.55, 0.44, -0.45);
+  floor1Group.add(bath1Tub);
 
-  const upperCabs = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.92, 4.6), cabinetMat);
-  upperCabs.position.set(5.92, 2.28, -2.4);
-  floor1Group.add(upperCabs);
+  // Back-Left Bedroom (x = -8.4..-4.1, z = -5.4..-1.0) — Bed 6 · Jason!
+  addWallTo(floor1Group, -4.1, 0.16, -3.7, 0.18, 3.5, '1F Bedroom East Wall', interiorWallMat, H1);
+  addBedTo(floor1Group, -6.5, 0.16, -3.5, 'Bed 6 · Jason (1F Back-Left)', 0x3b6e8c, Math.PI / 2, false);
+  addRoomSignTo(floor1Group, -6.3, 2.35, -5.25, 'BED 6 · JASON', '1F BACK-LEFT BEDROOM', 0);
 
-  // Stainless French-Door Fridge + Range Hood
-  const fridge = tag(new THREE.Mesh(new THREE.BoxGeometry(0.95, 2.08, 0.92), steelMat), 'Stainless Fridge');
-  fridge.position.set(5.65, 1.20, 1.25);
-  fridge.castShadow = true;
-  floor1Group.add(fridge);
-  const stove = tag(new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.96, 0.92), steelMat), 'GE Stainless Range');
-  stove.position.set(5.72, 0.64, -2.1);
-  floor1Group.add(stove);
+  // Front-Left Living Area (x = -8.4..-4.3, z = 1.6..6.8)
+  const sofaMat = new THREE.MeshStandardMaterial({color: 0x454b54, roughness: 0.86});
+  const frontRug = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.025, 2.6), new THREE.MeshStandardMaterial({color: 0x695a4c, roughness: 0.94}));
+  frontRug.position.set(-6.4, 0.20, 4.3);
+  floor1Group.add(frontRug);
+  const frontSofa = tag(new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.72, 2.4), sofaMat), 'Front Living Area Sofa');
+  frontSofa.position.set(-7.75, 0.54, 4.2);
+  frontSofa.castShadow = true;
+  floor1Group.add(frontSofa);
+  const frontCoffee = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.40, 1.25), mahoganyMat);
+  frontCoffee.position.set(-6.35, 0.37, 4.2);
+  floor1Group.add(frontCoffee);
 
-  // Large Granite Center Island with Breakfast Bar & 4 Bar Stools!
-  const islandBase = tag(new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.94, 3.55), islandBaseMat), 'Granite Kitchen Island');
-  islandBase.position.set(3.25, 0.63, -2.1);
-  islandBase.castShadow = true;
-  floor1Group.add(islandBase);
-  const islandTop = tag(new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.09, 3.85), graniteMat), 'Granite Island Countertop');
-  islandTop.position.set(3.15, 1.12, -2.1);
-  islandTop.castShadow = true;
-  floor1Group.add(islandTop);
-
-  // Bar stools along breakfast bar
-  const stoolMat = new THREE.MeshStandardMaterial({color: 0x3b2c22, roughness: 0.65});
-  for (const sz of [-3.3, -2.5, -1.7, -0.9]) {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 0.72, 8), darkMetalMat);
-    leg.position.set(2.05, 0.52, sz);
-    floor1Group.add(leg);
-    const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.20, 0.08, 12), stoolMat);
-    seat.position.set(2.05, 0.89, sz);
-    floor1Group.add(seat);
-  }
-
-  // Red Solo cups on Granite Island
-  const cupGeo = new THREE.CylinderGeometry(0.045, 0.032, 0.12, 10);
-  const cupMat = new THREE.MeshStandardMaterial({color: 0xd92534, roughness: 0.35});
-  for (const [cx, cz] of [[3.0, -3.1], [3.3, -2.9], [2.9, -1.3], [3.4, -1.6], [3.1, -2.2]]) {
-    const cup = new THREE.Mesh(cupGeo, cupMat);
-    cup.position.set(cx, 1.22, cz);
-    floor1Group.add(cup);
-  }
-
-  // Formal Dining Table (x = 3.6, z = 4.4)
-  const diningTop = tag(new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.08, 1.25), mahoganyMat), 'Formal Dining Table');
-  diningTop.position.set(3.7, 0.92, 4.4);
+  // --- CENTER COLUMN: Front Dining Room | Mid Left-Climbing Stairs | Back-Center Living Room ---
+  // Formal Dining Room (right of front door: x = -1.6..+1.5, z = 2.6..6.8)
+  const diningTop = tag(new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.08, 1.25), mahoganyMat), 'Formal Dining Table');
+  diningTop.position.set(-0.1, 0.92, 4.7);
   diningTop.castShadow = true;
   floor1Group.add(diningTop);
-  for (const [lx, lz] of [[2.7, 3.9], [4.7, 3.9], [2.7, 4.9], [4.7, 4.9]]) {
+  for (const [lx, lz] of [[-1.0, 4.2], [0.8, 4.2], [-1.0, 5.2], [0.8, 5.2]]) {
     const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.76, 0.08), mahoganyMat);
     leg.position.set(lx, 0.54, lz);
     floor1Group.add(leg);
   }
 
-  // --- Family Room Stone Fireplace (West Wall x = -8.1, z = -3.2) + Chimney ---
-  const hearth = tag(new THREE.Mesh(new THREE.BoxGeometry(0.85, 3.25, 2.25), stoneMat), 'Family Room Stone Fireplace');
-  hearth.position.set(-7.98, 1.78, -3.2);
+  // Center Staircase running RIGHT-TO-LEFT (arrow UP to the left, matching Dustin's sketch!)
+  // Starts at x = +0.95 (bottom step) and climbs left to x = -3.45 (top at Floor 2, y = 3.35m)
+  const stepCount = 15;
+  for (let i = 0; i < stepCount; i++) {
+    const tread = tag(new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.14, 1.32), woodFloorMat), 'Center Staircase');
+    tread.position.set(0.95 - i * 0.30, 0.24 + i * (Y2 / stepCount), 1.05);
+    tread.castShadow = true;
+    tread.receiveShadow = true;
+    floor1Group.add(tread);
+  }
+  // Half-wall under rear edge of stairs separating Stairs from Back-Center Living Room
+  addWallTo(floor1Group, -1.25, 0.16, 0.32, 4.6, 0.16, 'Staircase Back Wall', interiorWallMat, 1.45);
+
+  // Back-Center Main Living Room (x = -4.0..+1.5, z = -5.4..+0.2)
+  const rug = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.025, 3.0), new THREE.MeshStandardMaterial({color: 0x3b4454, roughness: 0.94}));
+  rug.position.set(-1.3, 0.20, -2.5);
+  floor1Group.add(rug);
+
+  const sofaMain = tag(new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.72, 0.95), sofaMat), 'Main Living Room Sectional');
+  sofaMain.position.set(-1.3, 0.54, -1.05);
+  sofaMain.castShadow = true;
+  floor1Group.add(sofaMain);
+  const sofaChaise = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.72, 2.2), sofaMat);
+  sofaChaise.position.set(-2.3, 0.54, -2.15);
+  sofaChaise.castShadow = true;
+  floor1Group.add(sofaChaise);
+
+  const coffeeTbl = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.42, 0.92), mahoganyMat);
+  coffeeTbl.position.set(-1.1, 0.38, -2.6);
+  floor1Group.add(coffeeTbl);
+
+  // Stone Fireplace + 75" TV on West wall of Center Living Room (x = -3.85, z = -3.1)
+  const hearth = tag(new THREE.Mesh(new THREE.BoxGeometry(0.65, 3.25, 2.05), stoneMat), 'Living Room Stone Fireplace');
+  hearth.position.set(-3.72, 1.78, -3.1);
   hearth.castShadow = true;
   floor1Group.add(hearth);
-  const mantle = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.14, 2.45), mahoganyMat);
-  mantle.position.set(-7.92, 1.65, -3.2);
+  const mantle = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.14, 2.25), mahoganyMat);
+  mantle.position.set(-3.68, 1.65, -3.1);
   floor1Group.add(mantle);
   const firebox = new THREE.Mesh(
-    new THREE.BoxGeometry(0.35, 0.85, 1.12),
+    new THREE.BoxGeometry(0.28, 0.82, 1.05),
     new THREE.MeshStandardMaterial({color: 0x1a120d, emissive: 0xff5a18, emissiveIntensity: 0.85}),
   );
-  firebox.position.set(-7.62, 0.65, -3.2);
+  firebox.position.set(-3.45, 0.65, -3.1);
   floor1Group.add(firebox);
-  // 75" TV mounted above fireplace mantle
-  const tv = tag(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.98, 1.68), new THREE.MeshStandardMaterial({color: 0x0e1116, roughness: 0.18, metalness: 0.4})), '75" Family Room TV');
-  tv.position.set(-7.52, 2.38, -3.2);
+  const tv = tag(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.96, 1.64), new THREE.MeshStandardMaterial({color: 0x0e1116, roughness: 0.18, metalness: 0.4})), '75" Living Room TV');
+  tv.position.set(-3.36, 2.38, -3.1);
   floor1Group.add(tv);
 
-  // Exterior Chimney Chase rising through Floor 2 & Roof (matching IMG_7948!)
+  // Exterior Chimney Chase rising through roof (rear-left, matching IMG_7948!)
   const chimney = tag(new THREE.Mesh(new THREE.BoxGeometry(0.95, 8.8, 1.65), stuccoMat), 'Fireplace Chimney');
   chimney.position.set(-8.65, 4.55, -3.2);
   chimney.castShadow = true;
@@ -929,45 +928,112 @@ export function buildKnightHouseScene(scene, renderer) {
   chimneyCap.position.set(-8.65, 9.02, -3.2);
   root.add(chimneyCap);
 
-  // Family Room Sectional Sofa + Area Rug + Coffee Table + DJ Booth
-  const rug = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.025, 3.2), new THREE.MeshStandardMaterial({color: 0x3b4454, roughness: 0.94}));
-  rug.position.set(-4.3, 0.20, -2.5);
-  floor1Group.add(rug);
-
-  const sofaMat = new THREE.MeshStandardMaterial({color: 0x454b54, roughness: 0.86});
-  const sofaMain = tag(new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.72, 3.2), sofaMat), 'Family Room Sectional');
-  sofaMain.position.set(-2.6, 0.54, -2.6);
-  sofaMain.castShadow = true;
-  floor1Group.add(sofaMain);
-  const sofaChaise = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.72, 0.95), sofaMat);
-  sofaChaise.position.set(-3.9, 0.54, -0.8);
-  sofaChaise.castShadow = true;
-  floor1Group.add(sofaChaise);
-
-  const coffeeTbl = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.42, 1.45), mahoganyMat);
-  coffeeTbl.position.set(-4.4, 0.38, -2.6);
-  floor1Group.add(coffeeTbl);
-
-  // DJ Corner (rear-left family room)
-  const djDesk = tag(new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.96, 0.78), darkMetalMat), 'Knight House DJ Booth');
-  djDesk.position.set(-5.8, 0.64, -4.85);
+  // DJ Corner in Back-Center Living Room by Lanai sliders
+  const djDesk = tag(new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.96, 0.72), darkMetalMat), 'Knight House DJ Booth');
+  djDesk.position.set(0.35, 0.64, -4.75);
   floor1Group.add(djDesk);
   const djLight = new THREE.PointLight(0xff3d9e, 0.5, 11);
-  djLight.position.set(-5.8, 2.35, -4.6);
+  djLight.position.set(0.35, 2.35, -4.5);
   floor1Group.add(djLight);
 
-  // --- Sweeping Open Oak & Iron Staircase in 2-Story Foyer (Floor 1 -> Floor 2) ---
-  const stepCount = 15;
-  for (let i = 0; i < stepCount; i++) {
-    const tread = tag(new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.14, 0.32), woodFloorMat), 'Foyer Staircase');
-    tread.position.set(-3.1, 0.24 + i * (Y2 / stepCount), 4.6 - i * 0.27);
-    tread.castShadow = true;
-    tread.receiveShadow = true;
-    floor1Group.add(tread);
+  // --- RIGHT-CENTER COLUMN: Front Laundry | Mid Kitchen (Cabinets + Island + Counter) | Rear Round Breakfast Nook ---
+  // Laundry Room (Front-Right inside from Garage: x = +1.5..+6.2, z = +3.3..+6.8)
+  addWallTo(floor1Group, 1.5, 0.16, 5.1, 0.18, 3.6, 'Dining-Laundry Wall', interiorWallMat, H1);
+  addWallTo(floor1Group, 3.9, 0.16, 3.3, 4.8, 0.18, 'Laundry-Kitchen Wall', interiorWallMat, H1);
+  for (const lx of [2.4, 3.35]) {
+    const washer = tag(new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.98, 0.78), cabinetMat), 'Washer / Dryer');
+    washer.position.set(lx, 0.65, 6.25);
+    floor1Group.add(washer);
   }
+  const laundrySink = tag(new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.90, 0.65), cabinetMat), 'Laundry Utility Sink');
+  laundrySink.position.set(4.5, 0.61, 6.32);
+  floor1Group.add(laundrySink);
+
+  // Kitchen Cabinets along Laundry Wall (z = +2.85) + Garage Wall (x = +5.85)
+  const southCabinets = tag(new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.92, 0.72), cabinetMat), 'Kitchen Cabinets (Front)');
+  southCabinets.position.set(3.9, 0.62, 2.85);
+  floor1Group.add(southCabinets);
+  const southGranite = new THREE.Mesh(new THREE.BoxGeometry(4.25, 0.08, 0.78), graniteMat);
+  southGranite.position.set(3.9, 1.10, 2.85);
+  floor1Group.add(southGranite);
+  const southUpperCabs = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.88, 0.42), cabinetMat);
+  southUpperCabs.position.set(3.8, 2.28, 3.0);
+  floor1Group.add(southUpperCabs);
+
+  const eastCabinets = tag(new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.92, 5.1), cabinetMat), 'Kitchen Cabinets (Garage Wall)');
+  eastCabinets.position.set(5.82, 0.62, 0.35);
+  floor1Group.add(eastCabinets);
+  const eastGranite = tag(new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.08, 5.15), graniteMat), 'Kitchen Granite Counter');
+  eastGranite.position.set(5.80, 1.10, 0.35);
+  floor1Group.add(eastGranite);
+
+  // Stainless French-Door Fridge + GE Range along Garage Wall
+  const fridge = tag(new THREE.Mesh(new THREE.BoxGeometry(0.95, 2.08, 0.92), steelMat), 'Stainless Fridge');
+  fridge.position.set(5.72, 1.20, 2.15);
+  fridge.castShadow = true;
+  floor1Group.add(fridge);
+  const stove = tag(new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.96, 0.92), steelMat), 'GE Stainless Range');
+  stove.position.set(5.78, 0.64, 0.15);
+  floor1Group.add(stove);
+
+  // Center Kitchen Island (matching "Island" box in Dustin's sketch!)
+  const islandBase = tag(new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.94, 2.45), islandBaseMat), 'Granite Kitchen Island');
+  islandBase.position.set(3.65, 0.63, 0.35);
+  islandBase.castShadow = true;
+  floor1Group.add(islandBase);
+  const islandTop = tag(new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.09, 2.72), graniteMat), 'Granite Island Countertop');
+  islandTop.position.set(3.65, 1.12, 0.35);
+  islandTop.castShadow = true;
+  floor1Group.add(islandTop);
+
+  // Horizontal Peninsula "Counter" / Breakfast Bar across the back of Kitchen (z = -2.1, matching Dustin's sketch!)
+  const barBase = tag(new THREE.Mesh(new THREE.BoxGeometry(4.1, 0.94, 0.72), cabinetMat), 'Kitchen Counter / Breakfast Bar');
+  barBase.position.set(4.15, 0.63, -2.05);
+  barBase.castShadow = true;
+  floor1Group.add(barBase);
+  const barTop = tag(new THREE.Mesh(new THREE.BoxGeometry(4.25, 0.09, 1.05), graniteMat), 'Breakfast Bar Granite Counter');
+  barTop.position.set(4.15, 1.12, -2.15);
+  barTop.castShadow = true;
+  floor1Group.add(barTop);
+
+  // Bar stools along the Breakfast Bar facing the Round Breakfast Nook
+  const stoolMat = new THREE.MeshStandardMaterial({color: 0x3b2c22, roughness: 0.65});
+  for (const sx of [2.65, 3.55, 4.45, 5.35]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 0.72, 8), darkMetalMat);
+    leg.position.set(sx, 0.52, -2.82);
+    floor1Group.add(leg);
+    const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.20, 0.08, 12), stoolMat);
+    seat.position.set(sx, 0.89, -2.82);
+    floor1Group.add(seat);
+  }
+
+  // Round Breakfast Nook Table ("O" at rear-right of Kitchen in Dustin's sketch!)
+  const nookPedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.34, 0.74, 12), mahoganyMat);
+  nookPedestal.position.set(3.95, 0.53, -4.25);
+  floor1Group.add(nookPedestal);
+  const nookTop = tag(new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.76, 0.08, 24), mahoganyMat), 'Round Breakfast Nook Table');
+  nookTop.position.set(3.95, 0.92, -4.25);
+  nookTop.castShadow = true;
+  floor1Group.add(nookTop);
+  for (let ci = 0; ci < 4; ci++) {
+    const ang = (ci / 4) * Math.PI * 2 + Math.PI / 4;
+    const chair = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.48, 0.42), stoolMat);
+    chair.position.set(3.95 + Math.cos(ang) * 0.95, 0.42, -4.25 + Math.sin(ang) * 0.95);
+    floor1Group.add(chair);
+  }
+
+  // Red Solo cups on Granite Island & Breakfast Bar
+  const cupGeo = new THREE.CylinderGeometry(0.045, 0.032, 0.12, 10);
+  const cupMat = new THREE.MeshStandardMaterial({color: 0xd92534, roughness: 0.35});
+  for (const [cx, cz] of [[3.5, 0.8], [3.8, 0.5], [3.6, -0.3], [3.4, -2.1], [4.2, -2.2]]) {
+    const cup = new THREE.Mesh(cupGeo, cupMat);
+    cup.position.set(cx, 1.22, cz);
+    floor1Group.add(cup);
+  }
+
   // Garage Beer-Pong Table inside 3-Car Garage!
   const pongTop = tag(new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.08, 2.45), new THREE.MeshStandardMaterial({color: 0x171a20, roughness: 0.4})), 'Garage Beer-Pong Table');
-  pongTop.position.set(8.6, 0.92, 1.8);
+  pongTop.position.set(8.6, 0.92, 2.4);
   pongTop.castShadow = true;
   floor1Group.add(pongTop);
 
@@ -1209,19 +1275,19 @@ export function buildKnightHouseScene(scene, renderer) {
   mainRoof.castShadow = true;
   roofGroup.add(mainRoof);
 
-  // Front-Left Projecting Entry Portico Hip Roof (matching IMG_7948 front projection!)
+  // Front-Left Projecting Entry Portico Hip Roof (aligned with x = -3.4 front entry!)
   const porticoRoof = tag(new THREE.Mesh(new THREE.ConeGeometry(4.6, 2.2, 4), shingleMat), 'Front Portico Hip Roof');
   porticoRoof.rotation.y = Math.PI / 4;
   porticoRoof.scale.set(1.05, 1.0, 0.92);
-  porticoRoof.position.set(-1.6, YROOF + 1.05, 6.8);
+  porticoRoof.position.set(-3.4, YROOF + 1.05, 6.8);
   porticoRoof.castShadow = true;
   roofGroup.add(porticoRoof);
 
   // Side-Entry 3-Car Garage 1-Story Hip Roof (on the RIGHT facing cul-de-sac!)
-  const garageRoof = tag(new THREE.Mesh(new THREE.ConeGeometry(6.6, 2.35, 4), shingleMat), '3-Car Garage Hip Roof');
+  const garageRoof = tag(new THREE.Mesh(new THREE.ConeGeometry(6.6, 2.25, 4), shingleMat), '3-Car Garage Hip Roof');
   garageRoof.rotation.y = Math.PI / 4;
-  garageRoof.scale.set(0.84, 1.0, 1.54);
-  garageRoof.position.set(9.45, H1 + 1.32, 1.1);
+  garageRoof.scale.set(0.84, 1.0, 1.16);
+  garageRoof.position.set(9.45, H1 + 1.28, 2.95);
   garageRoof.castShadow = true;
   roofGroup.add(garageRoof);
 
@@ -1230,8 +1296,8 @@ export function buildKnightHouseScene(scene, renderer) {
   fascia2F.position.set(-1.1, YROOF + 0.02, 0.7);
   roofGroup.add(fascia2F);
 
-  const fasciaGarage = new THREE.Mesh(new THREE.BoxGeometry(7.0, 0.22, 14.0), trimMat);
-  fasciaGarage.position.set(9.45, H1 + 0.22, 1.1);
+  const fasciaGarage = new THREE.Mesh(new THREE.BoxGeometry(7.0, 0.22, 10.4), trimMat);
+  fasciaGarage.position.set(9.45, H1 + 0.22, 2.95);
   roofGroup.add(fasciaGarage);
 
   // =========================================================================
