@@ -13,12 +13,16 @@
      - `DT_Rooms_14431.json` — Exact room centers (UE5 cm, Z-up) and interactive station IDs.
      - `DT_HouseEvents.json` — Consequence Director drama hooks.
      - `DT_Dialogue_FridayNight.json` — 7 complete Friday-Night UCF house-party scenes (21 branching choices across Garage Beer Pong, Living Room DJ Booth, Kitchen Island, Screened Lanai Sister Alliance, 2F Movie Room, 2F Balcony SR-528 Run, and Grizzly).
-     - **Ready-to-compile UE5 C++ Subsystem (`ue5-handoff/cpp/`):** `KnightHouseTypes.h`, `KnightHouseDirectorSubsystem.h`, and `KnightHouseDirectorSubsystem.cpp` — direct `UGameInstanceSubsystem` port of `server/director-core.mjs` with Melanie/Lianna Sister Alliance propagation and Blueprint delegates (`OnMetersUpdated`, `OnRippleTriggered`, `OnClutterChanged`). Drop straight into `Source/KnightHouseUE/`!
+     - **Ready-to-compile UE5 C++ Core (`ue5-handoff/cpp/`):**
+       - `KnightHouseTypes.h`, `KnightHouseDirectorSubsystem.h/.cpp` — direct `UGameInstanceSubsystem` port of `server/director-core.mjs` with Melanie/Lianna Sister Alliance propagation and Blueprint delegates (`OnMetersUpdated`, `OnRippleTriggered`, `OnClutterChanged`).
+       - `KnightHouseInteractable.h/.cpp` — reusable `AActor` room station with proximity `USphereComponent` trigger and Blueprint interact hooks for Beer Pong, DJ Booth, Movie Projector, Kitchen Island, and Balcony stations.
+       - `KnightHouseCharacterBase.h/.cpp` — MetaHuman NPC base `ACharacter` wired directly to `UKnightHouseDirectorSubsystem` + `DT_Cast36` mood/trust/loyalty updates.
+       - Drop all 7 C++ files straight into `Source/KnightHouseUE/`!
 
 ## Recommended Work Split for Claude Code on Mac M5 Max
-1. **Drop in `UKnightHouseDirectorSubsystem` (`ue5-handoff/cpp/`):**
-   - Copy `KnightHouseTypes.h`, `KnightHouseDirectorSubsystem.h/.cpp` into `Source/KnightHouseUE/`, compile with Xcode on M5 Max, and wire `DT_Cast36` + `DT_Dialogue_FridayNight` to UMG widgets & `SaveGame`.
-2. **Interactive 14431 Room Stations:**
+1. **Drop in C++ Gameplay Core (`ue5-handoff/cpp/`):**
+   - Copy all 7 files (`KnightHouseTypes.h`, `KnightHouseDirectorSubsystem.*`, `KnightHouseInteractable.*`, `KnightHouseCharacterBase.*`) into `Source/KnightHouseUE/`, compile with Xcode on M5 Max, and wire `DT_Cast36` + `DT_Dialogue_FridayNight` to UMG widgets & `SaveGame`.
+2. **Interactive 14431 Room Stations (TargetPoint anchors auto-spawned by `ue5_setup_knight_house.py`):**
    - **3-Car Garage Beer Pong** (`F1_Garage3Car`) — tap/throw arc mini-game spawning Solo cup clutter & boosting hype.
    - **Main Living Room DJ Booth** (`F1_MainLiving`) — music track/volume slider driving dynamic lights + Kelsey HOA noise heat after 11 PM.
    - **Upstairs Movie Room Projector** (`F2_MovieRoom`) — MediaPlayer video projection on 120" screen + chill 1-on-1 trust hangout.

@@ -148,6 +148,23 @@ def main():
     ps.set_actor_label("PlayerStart_FrontDoors")
     ps.set_actor_rotation(unreal.Rotator(0.0, 0.0, -90.0), False)
 
+    # 7. Spawn labeled TargetPoint station anchors for every interactive room in DT_Rooms_14431.json
+    rooms_path = HANDOFF_DIR / "data" / "DT_Rooms_14431.json"
+    if rooms_path.exists():
+        rooms = json.loads(rooms_path.read_text(encoding="utf-8"))
+        for r in rooms:
+            station = r.get("InteractiveStation") or ""
+            if not station or station == "PlayerStart":
+                continue
+            c = r["CenterCm"]
+            tp = EDITOR_SUBSYS.spawn_actor_from_class(
+                unreal.TargetPoint,
+                unreal.Vector(float(c["X"]), float(c["Y"]), float(c["Z"]) + 40.0),
+            )
+            if tp:
+                tp.set_actor_label(f"Station_{station}_{r['Name']}")
+        unreal.log("[KnightHouse] Placed TargetPoint station anchors from DT_Rooms_14431.json")
+
     LEVEL_SUBSYS.save_current_level()
     unreal.log("=== [Knight House] DONE! Press Play to walk 14431 Stamford Cir in Lumen. ===")
 

@@ -507,13 +507,37 @@ export function buildKnightHouseScene(scene, renderer) {
   eastBacksplash.position.set(6.14, 1.52, 0.35);
   floor1Group.add(eastBacksplash);
 
+  // French-Door Stainless Fridge (with door seams, handles & illuminated ice dispenser)
   const fridge = tag(new THREE.Mesh(new THREE.BoxGeometry(0.95, 2.08, 0.92), steelMat), 'Stainless Fridge');
   fridge.position.set(5.72, 1.22, 2.15);
   fridge.castShadow = true;
   floor1Group.add(fridge);
+  const darkMetal = new THREE.MeshStandardMaterial({color: 0x1a1e26, roughness: 0.35, metalness: 0.7});
+  const fridgeSeam = new THREE.Mesh(new THREE.BoxGeometry(0.02, 1.35, 0.015), darkMetal);
+  fridgeSeam.position.set(5.24, 1.56, 2.15);
+  floor1Group.add(fridgeSeam);
+  const fridgeFreezerSeam = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.018, 0.90), darkMetal);
+  fridgeFreezerSeam.position.set(5.24, 0.88, 2.15);
+  floor1Group.add(fridgeFreezerSeam);
+  for (const hz of [2.04, 2.26]) {
+    const hdl = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.62, 8), steelMat);
+    hdl.position.set(5.20, 1.48, hz);
+    floor1Group.add(hdl);
+  }
+  const dispenser = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.34, 0.22), new THREE.MeshStandardMaterial({color: 0x0f141d, emissive: 0x162a3d, emissiveIntensity: 0.45, roughness: 0.25}));
+  dispenser.position.set(5.24, 1.44, 1.92);
+  floor1Group.add(dispenser);
+
+  // GE Stainless Range (with oven glass window & black cooktop grates)
   const stove = tag(new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.96, 0.92), steelMat), 'GE Stainless Range');
   stove.position.set(5.78, 0.66, 0.15);
   floor1Group.add(stove);
+  const cooktop = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.03, 0.88), darkMetal);
+  cooktop.position.set(5.78, 1.15, 0.15);
+  floor1Group.add(cooktop);
+  const ovenWin = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.44, 0.68), new THREE.MeshStandardMaterial({color: 0x0c0e13, roughness: 0.12, metalness: 0.8}));
+  ovenWin.position.set(5.35, 0.64, 0.15);
+  floor1Group.add(ovenWin);
   const hood = new THREE.Mesh(new THREE.ConeGeometry(0.54, 0.45, 4), steelMat);
   hood.rotation.y = Math.PI / 4;
   hood.position.set(5.75, 2.22, 0.15);
@@ -548,25 +572,68 @@ export function buildKnightHouseScene(scene, renderer) {
   }
 
   const cupGeo = new THREE.CylinderGeometry(0.045, 0.032, 0.12, 10);
-  const cupMat = new THREE.MeshStandardMaterial({color: 0xd92534, roughness: 0.35});
+  const cupMat = new THREE.MeshStandardMaterial({color: 0x9e0a1e, roughness: 0.38, envMapIntensity: 0.32});
+  const cupRimMat = new THREE.MeshStandardMaterial({color: 0xf6f7fb, roughness: 0.28, envMapIntensity: 0.35});
   for (const [cx, cz] of [[3.5, 0.9], [3.8, 0.7], [3.6, -0.5], [3.4, -2.1], [4.2, -2.2]]) {
     const cup = new THREE.Mesh(cupGeo, cupMat);
     cup.position.set(cx, 1.22, cz);
     floor1Group.add(cup);
   }
 
-  // Garage Beer-Pong Table
-  const pongTop = tag(new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.08, 2.45), new THREE.MeshStandardMaterial({color: 0x171a20, roughness: 0.36})), 'Garage Beer-Pong Table');
+  // Upgraded 3-Car Garage Beer-Pong Table (folding aluminum legs, gold UCF stripe, 6-cup pyramids & party cooler)
+  const pongTop = tag(new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.07, 2.48), new THREE.MeshStandardMaterial({color: 0x161b24, roughness: 0.30, metalness: 0.18})), 'Garage Beer-Pong Table');
   pongTop.position.set(8.6, 0.92, 2.4);
   pongTop.castShadow = true;
+  pongTop.receiveShadow = true;
   floor1Group.add(pongTop);
-  for (const pz of [1.45, 3.35]) {
-    for (const px of [8.42, 8.6, 8.78]) {
-      const c = new THREE.Mesh(cupGeo, cupMat);
-      c.position.set(px, 1.02, pz);
-      floor1Group.add(c);
+  const goldTrimMat = new THREE.MeshStandardMaterial({color: 0xe6b843, roughness: 0.28, metalness: 0.62});
+  const pongMidLine = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.008, 0.035), goldTrimMat);
+  pongMidLine.position.set(8.6, 0.959, 2.4);
+  floor1Group.add(pongMidLine);
+  const pongRing = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.21, 24).rotateX(-Math.PI / 2), goldTrimMat);
+  pongRing.position.set(8.6, 0.96, 2.4);
+  floor1Group.add(pongRing);
+  // Folding aluminum legs + crossbars
+  const legGeo = new THREE.CylinderGeometry(0.022, 0.022, 0.72, 8);
+  for (const lx of [8.12, 9.08]) {
+    for (const lz of [1.38, 3.42]) {
+      const leg = new THREE.Mesh(legGeo, steelMat);
+      leg.position.set(lx, 0.56, lz);
+      leg.castShadow = true;
+      floor1Group.add(leg);
     }
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 2.04, 8).rotateX(Math.PI / 2), steelMat);
+    bar.position.set(lx, 0.36, 2.4);
+    floor1Group.add(bar);
   }
+  // 6-cup red Solo pyramids on BOTH ends with crisp white rims + ping-pong ball
+  const addCupAt = (cx, cz) => {
+    const c = new THREE.Mesh(cupGeo, cupMat);
+    c.position.set(cx, 1.02, cz);
+    c.castShadow = true;
+    floor1Group.add(c);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.044, 0.004, 6, 12).rotateX(Math.PI / 2), cupRimMat);
+    rim.position.set(cx, 1.08, cz);
+    floor1Group.add(rim);
+  };
+  for (const [dx, dz] of [[0, 0], [-0.06, -0.10], [0.06, -0.10], [-0.12, -0.20], [0, -0.20], [0.12, -0.20]]) {
+    addCupAt(8.6 + dx, 1.62 + dz);
+    addCupAt(8.6 + dx, 3.18 - dz);
+  }
+  const pongBall = new THREE.Mesh(new THREE.SphereGeometry(0.022, 12, 10), cupRimMat);
+  pongBall.position.set(8.52, 0.978, 2.25);
+  floor1Group.add(pongBall);
+  // Blue Party Cooler beside the garage table + overhead shop light
+  const garageCooler = tag(new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.48, 0.84), new THREE.MeshStandardMaterial({color: 0x1e5c9e, roughness: 0.38})), 'Garage Party Cooler');
+  garageCooler.position.set(9.75, 0.44, 2.4);
+  garageCooler.castShadow = true;
+  floor1Group.add(garageCooler);
+  const garageCoolerLid = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.07, 0.86), cupRimMat);
+  garageCoolerLid.position.set(9.75, 0.71, 2.4);
+  floor1Group.add(garageCoolerLid);
+  const garageLight = new THREE.PointLight(0xfff1dc, 0.75, 11);
+  garageLight.position.set(8.6, 2.85, 2.4);
+  floor1Group.add(garageLight);
 
   // --- Floor 2 Interior Fixtures (Exact Left->Right Layout!) ---
   // Master Bedroom + Master Bath (Left)

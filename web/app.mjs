@@ -1,11 +1,15 @@
-// Knight House Phone-First 3D Runtime (Three.js r128 + Meshy-7 Cast & Grizzly + Skin SSS + Consequence Director + 30s Pin Debugger).
+// Knight House Phone-First 3D Runtime (Three.js r128 + Meshy-7 Cast & Grizzly + Skin SSS + Consequence Director + 30s Pin Debugger + Live Audio/Pong/GroupChat).
 import {buildKnightHouseScene, LIGHTING_PRESETS, ROOM_WAYPOINTS} from './house-builder.mjs';
 import {SpatialPinDebugger} from './pin-debugger.mjs';
 import {createSkinSystem} from './skin-shader.mjs';
+import {createAudioEngine} from './audio-engine.mjs';
+import {createBeerPongGame} from './beer-pong.mjs';
+import {NIGHT_SLOTS, INITIAL_MESSAGES, reactionMessagesForAction, evaluateNightEnding} from './group-chat.mjs';
 
 const qs = new URLSearchParams(location.search);
 if (qs.get('clean') === '1') document.body.classList.add('clean');
 const manualMode = qs.get('manual') === '1';
+const audio = createAudioEngine();
 
 // Dynamic import of shared Consequence Director core (works both under Node server & static Netlify preview)
 const {createInitialState, evaluateConsequence} = await import(
@@ -76,6 +80,30 @@ await initBackend();
 if (!Array.isArray(gameState.completedScenes)) gameState.completedScenes = [];
 world.syncClutter(gameState.clutter || []);
 
+// --- Procedural Ground Contact Shadows (grounds all 11 Cast + Grizzly cleanly on grass/patio/wood/epoxy) ---
+const contactShadowMat = (() => {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const g = c.getContext('2d');
+  const rad = g.createRadialGradient(64, 64, 8, 64, 64, 60);
+  rad.addColorStop(0, 'rgba(6, 9, 16, 0.58)');
+  rad.addColorStop(0.55, 'rgba(6, 9, 16, 0.28)');
+  rad.addColorStop(1, 'rgba(6, 9, 16, 0.0)');
+  g.fillStyle = rad;
+  g.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(c);
+  return new THREE.MeshBasicMaterial({map: tex, transparent: true, depthWrite: false, opacity: 0.9});
+})();
+
+function makeContactShadow(radius = 0.44) {
+  const m = new THREE.Mesh(new THREE.CircleGeometry(radius, 24), contactShadowMat);
+  m.rotation.x = -Math.PI / 2;
+  m.position.y = 0.014;
+  m.renderOrder = 2;
+  return m;
+}
+
 // --- Grizzly (3D Meshy-7 Quadruped Golden Retriever / Lab Mix) ---
 const grizzly = {
   group: new THREE.Group(),
@@ -100,6 +128,7 @@ const grizzly = {
 grizzly.group.name = 'Grizzly (House Dog)';
 grizzly.group.position.set(-1.6, 0.10, -14.8);
 grizzly.group.rotation.y = Math.PI - 0.25;
+grizzly.group.add(makeContactShadow(0.48));
 scene.add(grizzly.group);
 
 // Fallback visible collar beacon while GLB loads
@@ -195,7 +224,6 @@ async function loadGrizzly() {
         grizzly.activeAction.play();
       }
     }
-    document.getElementById('statusTag').textContent = `14431 Stamford Cir · Grizzly ${Math.round(tris / 1000)}K`;
   } catch (err) {
     console.warn('Grizzly GLB fallback active:', err.message);
   }
@@ -282,6 +310,7 @@ for (const spec of CAST_SPECS) {
   actor.group.name = `${spec.label} (3D Cast)`;
   actor.group.position.set(...spec.pos);
   actor.group.rotation.y = spec.rotY;
+  actor.group.add(makeContactShadow(0.44));
   scene.add(actor.group);
   castActors.set(spec.id, actor);
 }
@@ -366,7 +395,6 @@ async function loadActor(actor) {
     }
     if (actor.actions.Walk) setActorAnim(actor, 'Walk', actor.phase);
     loadedCastCount++;
-    document.getElementById('statusTag').textContent = `${loadedCastCount} Cast + Grizzly 3D Live`;
   } catch (err) {
     console.warn(`Cast 3D skipped for ${actor.id}:`, err.message);
   }
@@ -399,11 +427,10 @@ const player = {
 };
 
 function syncCutawayBtn(mode) {
-  const btn = document.getElementById('btnCutaway');
-  btn.classList.toggle('active', mode > 0);
-  btn.innerHTML = mode === 0 ? 'Roof<span>Cutaway</span>'
-    : mode === 1 ? '2F Open<span>Floor 2</span>'
-    : '1F Open<span>Floor 1</span>';
+  const chip = document.getElementById('chipCutaway');
+  if (!chip) return;
+  chip.classList.toggle('on', mode > 0);
+  chip.textContent = mode === 0 ? 'Roof: Full' : mode === 1 ? '2F Cut' : '1F Cut';
 }
 
 function jumpToRoom(key) {
@@ -646,11 +673,64 @@ function showToast(title, body, sub = '', tag = '') {
 }
 
 const SCENES_DONE_KEY = 'knight_house_completed_scenes_v1';
+const CHAT_KEY = 'knight_house_chat_v1';
+const PONG_BEST_KEY = 'knight_house_pong_best_v1';
+
 const completedScenesSet = new Set(
   (() => {
     try { return JSON.parse(localStorage.getItem(SCENES_DONE_KEY) || '[]'); } catch { return []; }
   })()
 );
+
+let chatMessages = (() => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(CHAT_KEY) || 'null');
+    if (Array.isArray(saved) && saved.length) return saved;
+  } catch {}
+  return INITIAL_MESSAGES.map(m => ({...m}));
+})();
+
+let unreadChat = 1;
+let pongBest = Number(localStorage.getItem(PONG_BEST_KEY) || '0') || 0;
+
+function escHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+}
+
+function currentNightSlot() {
+  return NIGHT_SLOTS[Math.min(completedScenesSet.size, NIGHT_SLOTS.length - 1)];
+}
+
+function updateChatBadge() {
+  const badge = document.getElementById('chatBadge');
+  if (badge) {
+    badge.textContent = unreadChat > 9 ? '9+' : String(unreadChat);
+    badge.classList.toggle('show', unreadChat > 0);
+  }
+  const chatTab = document.querySelector('.tab[data-tab="chat"]');
+  if (chatTab) chatTab.textContent = unreadChat > 0 ? `Chat (${unreadChat})` : 'Chat';
+}
+
+function pushChatMessages(msgs) {
+  if (!Array.isArray(msgs) || !msgs.length) return;
+  const nowTime = currentNightSlot().time;
+  for (const m of msgs) {
+    chatMessages.push({
+      sender: m.sender || 'Knight House Chat',
+      color: m.color || '#38e8ff',
+      time: m.time || nowTime,
+      text: m.text || '',
+    });
+  }
+  if (chatMessages.length > 40) chatMessages = chatMessages.slice(-40);
+  try { localStorage.setItem(CHAT_KEY, JSON.stringify(chatMessages)); } catch {}
+  if (!(drawerOpen && activeTab === 'chat')) {
+    unreadChat += msgs.length;
+    audio.sfxTextPing();
+  }
+  updateChatBadge();
+  if (drawerOpen && activeTab === 'chat') renderDrawer();
+}
 
 function updateMetersUI() {
   const m = gameState.meters;
@@ -663,6 +743,11 @@ function updateMetersUI() {
   if (storyEl) storyEl.textContent = `${done}/${total}`;
   const storyTab = document.querySelector('.tab[data-tab="story"]');
   if (storyTab) storyTab.textContent = `Story (${done}/${total})`;
+  const slot = currentNightSlot();
+  const statusEl = document.getElementById('statusTag');
+  if (statusEl) statusEl.textContent = `${slot.time} · ${slot.label}`;
+  audio.setVibe(m.partyEnergy, gameState.lightingPreset);
+  updateChatBadge();
 }
 
 // --- Friday Night Interactive RPG Scenes & Proximity Prompts ---
@@ -687,6 +772,110 @@ function closeSceneCard() {
 }
 document.getElementById('sceneClose')?.addEventListener('click', closeSceneCard);
 
+// --- Playable 3-Car Garage Touch Beer Pong Mini-Game ---
+const pongModal = document.getElementById('pongModal');
+const pongGame = createBeerPongGame({
+  canvas: document.getElementById('pongCanvas'),
+  statusEl: document.getElementById('pongStatus'),
+  scoreEl: document.getElementById('pongScore'),
+  audio,
+  async onComplete({cupsSunk, won, cleared}) {
+    pongBest = Math.max(pongBest, cupsSunk);
+    try { localStorage.setItem(PONG_BEST_KEY, String(pongBest)); } catch {}
+    completedScenesSet.add('scene_garage_pong');
+    try { localStorage.setItem(SCENES_DONE_KEY, JSON.stringify([...completedScenesSet])); } catch {}
+    closePong();
+    if (cupsSunk >= 2) {
+      await sendEvent({actionType: 'beer_pong_challenge', targetId: 'trevor'});
+    }
+    showToast(
+      cleared ? 'TABLE CLEARED! (6/6)' : won ? `GARAGE WIN (${cupsSunk}/6)!` : `BEER PONG WRAP (${cupsSunk}/6)`,
+      cleared
+        ? 'You ran the entire 3-Car Garage table—Trevor & Jason are demanding a rematch!'
+        : won
+          ? `Clutch shooting at 14431! Best run saved: ${pongBest}/6 cups.`
+          : `Solid warm-up round (${cupsSunk}/6). Tap Pong anytime to shoot again!`,
+      `3-Car Garage · Best ${pongBest}/6`,
+      cleared ? 'GARAGE CHAMP' : won ? 'HOT HAND' : 'BEER PONG',
+    );
+    updateMetersUI();
+    if (fridayScenes.length && completedScenesSet.size >= fridayScenes.length) {
+      setTimeout(() => openEnding(), 1200);
+    }
+  },
+});
+
+function openPong() {
+  closeDrawer();
+  closeSceneCard();
+  const a = SCENE_ANCHORS.scene_garage_pong;
+  player.droneMode = false;
+  world.setCutaway(0);
+  syncCutawayBtn(0);
+  player.pos.set(a.cam[0], a.cam[1], a.cam[2]);
+  const dir = new THREE.Vector3(a.look[0] - a.cam[0], a.look[1] - a.cam[1], a.look[2] - a.cam[2]).normalize();
+  player.yaw = Math.atan2(-dir.x, -dir.z);
+  player.pitch = Math.asin(Math.max(-0.9, Math.min(0.85, dir.y)));
+  syncCamera();
+  if (manualMode) renderer.render(scene, camera);
+  pongModal?.classList.add('open');
+  pongGame.start();
+}
+
+function closePong() {
+  pongGame.stop();
+  pongModal?.classList.remove('open');
+}
+document.getElementById('pongClose')?.addEventListener('click', closePong);
+
+// --- Friday Night Ending Recap Modal ---
+const endingModal = document.getElementById('endingModal');
+
+function openEnding() {
+  closeDrawer();
+  closeSceneCard();
+  closePong();
+  const res = evaluateNightEnding(gameState, completedScenesSet.size, pongBest);
+  const badge = document.getElementById('endingBadge');
+  badge.textContent = res.badge;
+  badge.style.background = res.color;
+  document.getElementById('endingTitle').textContent = res.title;
+  document.getElementById('endingBody').textContent = res.summary;
+  const m = gameState.meters;
+  document.getElementById('endingStats').innerHTML = `
+    <div class="ending-stat"><b>${m.partyEnergy}</b><span>Party Energy</span></div>
+    <div class="ending-stat"><b>${m.kelseyPatience}</b><span>Kelsey Trust</span></div>
+    <div class="ending-stat"><b>${pongBest}/6</b><span>Pong Best</span></div>
+  `;
+  audio.sfxEndingFanfare();
+  endingModal?.classList.add('open');
+}
+
+function closeEnding() {
+  endingModal?.classList.remove('open');
+}
+
+document.getElementById('endingKeep')?.addEventListener('click', closeEnding);
+document.getElementById('endingReset')?.addEventListener('click', () => {
+  try {
+    localStorage.removeItem(STATE_KEY);
+    localStorage.removeItem(SCENES_DONE_KEY);
+    localStorage.removeItem(CHAT_KEY);
+    localStorage.removeItem(PONG_BEST_KEY);
+  } catch {}
+  gameState = createInitialState(castSeed);
+  completedScenesSet.clear();
+  chatMessages = INITIAL_MESSAGES.map(m => ({...m}));
+  unreadChat = 1;
+  pongBest = 0;
+  world.syncClutter([]);
+  setLighting('Golden_Hour_PreGame');
+  updateMetersUI();
+  closeEnding();
+  jumpToRoom('exterior');
+  showToast('New Friday Night', '7:30 PM at 14431 Stamford Cir — fresh choices, fresh meters!', 'Golden Hour Pre-Game', 'FRESH RUN');
+});
+
 function openScene(sceneId, teleport = false) {
   const sc = fridayScenes.find(s => s.id === sceneId);
   if (!sc) return false;
@@ -708,14 +897,22 @@ function openScene(sceneId, teleport = false) {
   document.getElementById('sceneTitle').textContent = sc.title;
   document.getElementById('scenePrompt').textContent = sc.prompt;
   const choicesEl = document.getElementById('sceneChoices');
-  choicesEl.innerHTML = sc.choices.map((ch, idx) => `
+  const pongBonusHtml = sc.id === 'scene_garage_pong'
+    ? `<button class="choice-btn" id="launchLivePongBtn" style="background:rgba(240,194,75,0.22);border-color:var(--gold);">
+        🏓 Play Live Touch Beer Pong (Swipe Mini-Game!)
+        <small style="color:var(--cyan);">6-Cup Red Solo Pyramid · Bounce Shot = 2 Cups!</small>
+      </button>`
+    : '';
+  choicesEl.innerHTML = pongBonusHtml + sc.choices.map((ch, idx) => `
     <button class="choice-btn" data-cidx="${idx}">
       ${ch.label}
       <small>${ch.tag}</small>
     </button>
   `).join('');
-  for (const btn of choicesEl.querySelectorAll('.choice-btn')) {
+  choicesEl.querySelector('#launchLivePongBtn')?.addEventListener('click', () => openPong());
+  for (const btn of choicesEl.querySelectorAll('.choice-btn[data-cidx]')) {
     btn.onclick = async () => {
+      audio.sfxChoice();
       const ch = sc.choices[Number(btn.dataset.cidx)];
       closeSceneCard();
       completedScenesSet.add(sc.id);
@@ -724,6 +921,9 @@ function openScene(sceneId, teleport = false) {
       const ev = await sendEvent({actionType: ch.actionType || 'custom_say', targetId: ch.targetId, text: ch.label});
       showToast(sc.title, ch.response, `${ch.tag} · ${ev?.bystanderReaction || ''}`, ev?.rippleEvent || '');
       updateMetersUI();
+      if (fridayScenes.length && completedScenesSet.size >= fridayScenes.length) {
+        setTimeout(() => openEnding(), 1600);
+      }
     };
   }
   sceneCard.classList.add('open');
@@ -735,7 +935,7 @@ interactPill?.addEventListener('click', () => {
 });
 
 function updateProximityInteract() {
-  if (!interactPill || !fridayScenes.length || player.droneMode || pinMode || drawerOpen || activeSceneId) {
+  if (!interactPill || !fridayScenes.length || player.droneMode || pinDebugger.pinMode || drawerOpen || activeSceneId) {
     interactPill?.classList.remove('show');
     return;
   }
@@ -782,10 +982,15 @@ async function sendEvent(packet) {
 
   world.syncClutter(gameState.clutter || []);
   updateMetersUI();
+  if (packet.actionType === 'pet_grizzly' || packet.actionType === 'toss_treat') {
+    audio.sfxBark();
+  }
   if (ev.rippleEvent === 'Event.GrizzlyChaos' || packet.actionType === 'toss_treat') {
     grizzly.zoomieTimer = 6.5;
     setGrizzlyAnim('Run');
   }
+
+  pushChatMessages(reactionMessagesForAction(packet.actionType, ev));
 
   const subParts = [ev.bystanderReaction];
   if (ev.sisterLinkEffect) subParts.push(`Sister Link: ${ev.sisterLinkEffect.note}`);
@@ -800,8 +1005,40 @@ async function sendEvent(packet) {
   return ev;
 }
 
-// --- Top Lighting & Room Strips ---
+// --- Top Lighting, Audio, Roof Cutaway & Room Strips ---
 const lightStrip = document.getElementById('lightStrip');
+
+function toggleAudio() {
+  const on = audio.toggle();
+  audio.setVibe(gameState.meters.partyEnergy, gameState.lightingPreset);
+  const chip = document.getElementById('chipAudio');
+  if (chip) {
+    chip.classList.toggle('on', on);
+    chip.textContent = on ? 'Beat: ON' : 'Sound: Off';
+  }
+  return on;
+}
+
+const audioChip = document.createElement('button');
+audioChip.id = 'chipAudio';
+audioChip.className = 'chip';
+audioChip.textContent = 'Sound: Off';
+audioChip.onclick = () => toggleAudio();
+lightStrip.appendChild(audioChip);
+
+const cutChip = document.createElement('button');
+cutChip.id = 'chipCutaway';
+cutChip.className = 'chip';
+cutChip.textContent = 'Roof: Full';
+cutChip.onclick = () => {
+  const next = (world.getCutaway() + 1) % 3;
+  if (next === 1) jumpToRoom('floor2');
+  else if (next === 2) jumpToRoom('drone');
+  else jumpToRoom('exterior');
+};
+lightStrip.appendChild(cutChip);
+syncCutawayBtn(world.getCutaway());
+
 for (const [key, meta] of Object.entries(LIGHTING_PRESETS)) {
   const btn = document.createElement('button');
   btn.className = 'chip' + (key === gameState.lightingPreset ? ' on' : '');
@@ -814,9 +1051,10 @@ for (const [key, meta] of Object.entries(LIGHTING_PRESETS)) {
 function setLighting(key) {
   const applied = world.applyLighting(key);
   gameState.lightingPreset = applied;
-  for (const b of lightStrip.querySelectorAll('.chip')) {
+  for (const b of lightStrip.querySelectorAll('.chip[data-light]')) {
     b.classList.toggle('on', b.dataset.light === applied);
   }
+  audio.setVibe(gameState.meters.partyEnergy, applied);
   if (apiAvailable) {
     fetch('/api/lighting', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({preset: applied})}).catch(() => {});
   }
@@ -845,6 +1083,10 @@ function openDrawer(tab) {
   closeSceneCard();
   drawerOpen = true;
   drawer.classList.add('open');
+  if (activeTab === 'chat') {
+    unreadChat = 0;
+    updateChatBadge();
+  }
   for (const t of drawer.querySelectorAll('.tab')) t.classList.toggle('on', t.dataset.tab === activeTab);
   renderDrawer();
 }
@@ -860,10 +1102,17 @@ document.getElementById('drawerClose').onclick = closeDrawer;
 function renderDrawer() {
   if (activeTab === 'story') {
     const doneSet = completedScenesSet;
+    const recapBtn = doneSet.size >= 3
+      ? `<button class="act-btn" id="btnViewRecap" style="width:100%;margin-bottom:8px;background:rgba(240,194,75,0.2);border-color:var(--gold);color:var(--gold);">
+          ✨ View Friday Night Ending Recap (${doneSet.size}/${fridayScenes.length} played)
+          <small style="color:var(--text);">See which 14431 Stamford Cir ending you unlocked tonight</small>
+        </button>`
+      : '';
     drawerBody.innerHTML = `
       <div class="cast-stats" style="margin-bottom:8px">
-        Tap any Friday-Night moment below to jump straight to that room & play its branching choices (${doneSet.size}/${fridayScenes.length} played):
+        Tap any Friday-Night moment below to jump straight to that room & play its branching choices (${doneSet.size}/${fridayScenes.length} played · Pong Best ${pongBest}/6):
       </div>
+      ${recapBtn}
       ${fridayScenes.map(sc => {
         const done = doneSet.has(sc.id);
         return `<button class="act-btn" data-scene="${sc.id}" style="width:100%;margin-bottom:7px;${done ? 'border-color:rgba(56,229,156,0.45);' : ''}">
@@ -872,9 +1121,47 @@ function renderDrawer() {
         </button>`;
       }).join('')}
     `;
+    drawerBody.querySelector('#btnViewRecap')?.addEventListener('click', () => openEnding());
     for (const b of drawerBody.querySelectorAll('[data-scene]')) {
       b.onclick = () => openScene(b.dataset.scene, true);
     }
+    return;
+  }
+
+  if (activeTab === 'chat') {
+    drawerBody.innerHTML = `
+      <div class="cast-stats" style="margin-bottom:8px">
+        <b>14431 Stamford Cir · UCF Group Chat</b> (live reactions to every move you make tonight)
+      </div>
+      <div id="chatFeed">
+        ${chatMessages.map(m => `
+          <div class="chat-msg">
+            <div class="chat-meta">
+              <span style="color:${m.color || '#38e8ff'}">${escHtml(m.sender)}</span>
+              <span class="chat-time">${escHtml(m.time || '')}</span>
+            </div>
+            <div class="chat-text">${escHtml(m.text)}</div>
+          </div>
+        `).join('')}
+      </div>
+      <div class="say-box" style="margin-top:8px;">
+        <input id="chatInput" placeholder="Text the UCF house group chat..." />
+        <button id="chatSend">Send</button>
+      </div>
+    `;
+    drawerBody.scrollTop = drawerBody.scrollHeight;
+    const sendChat = () => {
+      const inp = drawerBody.querySelector('#chatInput');
+      const text = inp?.value.trim();
+      if (!text) return;
+      inp.value = '';
+      pushChatMessages([{sender: 'Dustin (You)', color: '#f0c24b', text}]);
+      sendEvent({actionType: 'custom_say', targetId: 'kelsey', text});
+    };
+    drawerBody.querySelector('#chatSend')?.addEventListener('click', sendChat);
+    drawerBody.querySelector('#chatInput')?.addEventListener('keydown', e => {
+      if (e.key === 'Enter') sendChat();
+    });
     return;
   }
 
@@ -991,6 +1278,7 @@ function renderDrawer() {
 
 // Bottom dock buttons
 document.getElementById('btnPhone').onclick = () => (drawerOpen ? closeDrawer() : openDrawer('story'));
+document.getElementById('btnPong').onclick = () => openPong();
 const castCycleIds = [...CAST_SPECS.map(c => c.id), 'grizzly'];
 let castCycleIdx = 0;
 document.getElementById('btnCast').onclick = () => {
@@ -1006,12 +1294,6 @@ document.getElementById('btnCast').onclick = () => {
     if (sc) showToast(actor.label, `${actor.sub} · Tap the gold button to interact!`);
     else showToast(actor.label, `${actor.sub} · Tap Studio for 4K Close-Up`);
   }
-};
-document.getElementById('btnCutaway').onclick = () => {
-  const next = (world.getCutaway() + 1) % 3;
-  if (next === 1) jumpToRoom('floor2');
-  else if (next === 2) jumpToRoom('drone');
-  else jumpToRoom('exterior');
 };
 document.getElementById('btnPin').onclick = () => togglePinMode();
 
@@ -1203,6 +1485,15 @@ window.__kh = {
   closeDrawer,
   openScene,
   closeSceneCard,
+  openPong,
+  closePong,
+  autoSinkPong: () => pongGame.autoSinkDemoShot(),
+  stepPongForQa: sec => pongGame.stepForQa(sec),
+  openEnding,
+  closeEnding,
+  toggleAudio,
+  chatCount: () => chatMessages.length,
+  unreadChat: () => unreadChat,
   async dropCenterPin(comment) {
     togglePinMode(true);
     return handlePinTap(window.innerWidth / 2, window.innerHeight / 2, comment);

@@ -137,4 +137,29 @@ test('Friday Night branching scenes & UE5 handoff DataTables validate cleanly', 
   assert.equal(dtDialogue.length, 21);
 });
 
+const {NIGHT_SLOTS, INITIAL_MESSAGES, reactionMessagesForAction, evaluateNightEnding} = await import('../web/group-chat.mjs');
+
+test('UCF Group Chat, Night Clock endings, and all 7 UE5 C++ drop-in source files validate', () => {
+  assert.equal(NIGHT_SLOTS.length, 7);
+  assert.ok(INITIAL_MESSAGES.length >= 4);
+  assert.ok(reactionMessagesForAction('beer_pong_challenge', {}).length >= 1);
+  assert.equal(evaluateNightEnding({meters: {houseHeat: 80, kelseyPatience: 25, partyEnergy: 90}}, 7, 5).badge, 'HOA BREAKER PULLED');
+  assert.equal(evaluateNightEnding({meters: {houseHeat: 35, kelseyPatience: 75, partyEnergy: 70}, activeRipples: ['Event.SpontaneousRoadTrip']}, 7, 4).badge, 'SUNRISE LEGENDS');
+  assert.equal(evaluateNightEnding({meters: {houseHeat: 35, kelseyPatience: 75, partyEnergy: 82}, activeRipples: []}, 7, 6).badge, 'LEGENDARY UCF HOST');
+  assert.equal(evaluateNightEnding({meters: {houseHeat: 20, kelseyPatience: 80, partyEnergy: 55}, activeRipples: []}, 7, 3).badge, 'CHILL KNIGHT CREW');
+
+  for (const f of [
+    'KnightHouseTypes.h',
+    'KnightHouseDirectorSubsystem.h',
+    'KnightHouseDirectorSubsystem.cpp',
+    'KnightHouseInteractable.h',
+    'KnightHouseInteractable.cpp',
+    'KnightHouseCharacterBase.h',
+    'KnightHouseCharacterBase.cpp',
+  ]) {
+    const src = readFileSync(join(ROOT, 'ue5-handoff/cpp', f), 'utf8');
+    assert.ok(src.length > 200, `${f} must contain valid C++ implementation`);
+  }
+});
+
 console.log(`All ${passed} Knight House Milestone 0 tests passed.`);

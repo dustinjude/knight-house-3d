@@ -559,30 +559,66 @@ export function buildDetailedVehicle(colorHex, isPickup = false) {
 // DJ Booth with Dual Turntables, Mixer, Glowing LED Strip & Dual PA Speakers
 export function buildDJBooth(mats) {
   const g = new THREE.Group();
-  const desk = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.96, 0.72), mats.darkMetalMat);
+  const deskMat = new THREE.MeshStandardMaterial({color: 0x151923, roughness: 0.34, metalness: 0.45});
+  const desk = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.96, 0.74), deskMat);
   desk.position.y = 0.48;
   desk.castShadow = true;
+  desk.receiveShadow = true;
   g.add(desk);
-  const ledStrip = new THREE.Mesh(
-    new THREE.BoxGeometry(1.48, 0.06, 0.04),
-    new THREE.MeshBasicMaterial({color: 0x38e8ff}),
-  );
-  ledStrip.position.set(0, 0.86, 0.37);
-  g.add(ledStrip);
-  for (const dx of [-0.42, 0.42]) {
-    const platter = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.04, 16), mats.steelMat);
-    platter.position.set(dx, 0.99, 0);
+
+  // Dual glowing front LED accent bars (cyan top + gold UCF bottom)
+  const ledCyan = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.045, 0.03), new THREE.MeshBasicMaterial({color: 0x38e8ff}));
+  ledCyan.position.set(0, 0.87, 0.375);
+  g.add(ledCyan);
+  const ledPink = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.035, 0.03), new THREE.MeshBasicMaterial({color: 0xff3d9e}));
+  ledPink.position.set(0, 0.14, 0.375);
+  g.add(ledPink);
+
+  // DJ Controller console + glowing jog wheels + center mixer faders
+  const deckBase = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.045, 0.44), new THREE.MeshStandardMaterial({color: 0x0d1016, roughness: 0.28, metalness: 0.65}));
+  deckBase.position.set(0, 0.985, 0.04);
+  g.add(deckBase);
+  for (const dx of [-0.30, 0.30]) {
+    const platter = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.028, 20), mats.steelMat);
+    platter.position.set(dx, 1.015, 0.04);
     g.add(platter);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.008, 8, 24).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({color: dx < 0 ? 0x38e8ff : 0xff3d9e}));
+    ring.position.set(dx, 1.03, 0.04);
+    g.add(ring);
   }
-  // Dual PA Speakers flanking DJ desk
-  for (const sx of [-1.05, 1.05]) {
-    const spk = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.88, 0.38), mats.darkMetalMat);
-    spk.position.set(sx, 0.44, -0.05);
+  for (let vi = 0; vi < 6; vi++) {
+    const vu = new THREE.Mesh(
+      new THREE.BoxGeometry(0.018, 0.015, 0.04 + (vi % 3) * 0.04),
+      new THREE.MeshBasicMaterial({color: vi < 2 ? 0x38e59c : vi < 4 ? 0xf0c24b : 0xff3d7f}),
+    );
+    vu.position.set(-0.06 + vi * 0.024, 1.015, 0.04);
+    g.add(vu);
+  }
+
+  // Open DJ Laptop with glowing waveform screen
+  const lapBase = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.018, 0.24), mats.steelMat);
+  lapBase.position.set(-0.56, 0.975, -0.12);
+  lapBase.rotation.y = 0.28;
+  g.add(lapBase);
+  const lapScreen = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.23, 0.015), new THREE.MeshBasicMaterial({color: 0x193452}));
+  lapScreen.position.set(-0.58, 1.09, -0.22);
+  lapScreen.rotation.set(-0.22, 0.28, 0);
+  g.add(lapScreen);
+
+  // Dual PA Speaker Towers flanking DJ desk with dual woofers + neon trim rings
+  for (const sx of [-1.08, 1.08]) {
+    const spk = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.98, 0.40), deskMat);
+    spk.position.set(sx, 0.49, -0.04);
     spk.castShadow = true;
     g.add(spk);
-    const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.04, 14).rotateX(Math.PI / 2), mats.steelMat);
-    cone.position.set(sx, 0.38, 0.15);
-    g.add(cone);
+    for (const cy of [0.30, 0.68]) {
+      const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.10, 0.04, 16).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({color: 0x262c38, roughness: 0.4, metalness: 0.5}));
+      cone.position.set(sx, cy, 0.16);
+      g.add(cone);
+      const glow = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.008, 8, 20), new THREE.MeshBasicMaterial({color: cy > 0.5 ? 0x38e8ff : 0xf0c24b}));
+      glow.position.set(sx, cy, 0.17);
+      g.add(glow);
+    }
   }
   return g;
 }
