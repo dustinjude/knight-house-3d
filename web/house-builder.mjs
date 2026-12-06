@@ -11,6 +11,7 @@
 import {
   createHouseMaterials,
   loadAoTex,
+  loadLightMapTex,
   makeSignTex,
   makePlaqueTex,
   makeMovieScreenTex,
@@ -230,14 +231,8 @@ export function buildKnightHouseScene(scene, renderer) {
     return bed;
   }
 
-  function addRoomSignTo(parent, x, y, z, title, sub, rotY = 0) {
-    const sign = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.62, 0.60),
-      new THREE.MeshBasicMaterial({map: makeSignTex(title, sub), side: THREE.DoubleSide}),
-    );
-    sign.position.set(x, y, z);
-    sign.rotation.y = rotY;
-    parent.add(sign);
+  function addRoomSignTo() {
+    // Removed floating debug room banners for photorealistic residential interiors
   }
 
   // =========================================================================
@@ -310,18 +305,19 @@ export function buildKnightHouseScene(scene, renderer) {
   addFence(0.4, -20.2, 24.6, 0.16, 'Back Privacy Fence');
 
   // =========================================================================
-  // 2. LOAD BLENDER 4.0.2 BEVELED ARCHITECTURAL GLBs + CYCLES BAKED AO MAPS!
+  // 2. LOAD BLENDER 4.0.2 BEVELED ARCHITECTURAL GLBs + CYCLES GI LIGHTMAPS & AO!
   // =========================================================================
-  async function loadHouseShell(url, aoUrl, targetGroup, shellLabel) {
+  const lightmappedMats = [];
+  async function loadHouseShell(url, aoUrl, lmUrl, targetGroup, shellLabel) {
     const gltf = await parseGlbSafe(url);
     const aoTex = loadAoTex(aoUrl);
+    const lmTex = lmUrl ? loadLightMapTex(lmUrl) : null;
     const matCache = new Map();
     gltf.scene.traverse(o => {
       if (!o.isMesh) return;
       o.name = `${shellLabel} · ${o.material?.name || o.name}`;
       o.castShadow = true;
       o.receiveShadow = true;
-      // Ensure UV2 exists for Three.js r128 aoMap sampling (Blender exports AO_UV as uv2)
       if (!o.geometry.attributes.uv2 && o.geometry.attributes.uv) {
         o.geometry.setAttribute('uv2', o.geometry.attributes.uv);
       }
@@ -329,10 +325,14 @@ export function buildKnightHouseScene(scene, renderer) {
       if (!matCache.has(rawName)) {
         const base = byBlenderName[rawName] || byBlenderName.stucco;
         const cloned = base.clone();
-        // Attach true Cycles raytraced Ambient Occlusion map (skip transparent glass)
         if (rawName !== 'window_glass' && rawName !== 'clear_glass') {
           cloned.aoMap = aoTex;
-          cloned.aoMapIntensity = 0.85;
+          cloned.aoMapIntensity = 0.72;
+          if (lmTex) {
+            cloned.lightMap = lmTex;
+            cloned.lightMapIntensity = 0.78;
+            lightmappedMats.push(cloned);
+          }
         }
         cloned.needsUpdate = true;
         matCache.set(rawName, cloned);
@@ -342,6 +342,25 @@ export function buildKnightHouseScene(scene, renderer) {
     });
     targetGroup.add(gltf.scene);
   }
+
+  // Recessed LED Architectural Ceiling Can Lights (Floor 1 & Floor 2)
+  const canTrimGeo = new THREE.CylinderGeometry(0.11, 0.11, 0.03, 14);
+  const canLensGeo = new THREE.CylinderGeometry(0.08, 0.08, 0.035, 12);
+  const canGlowMat = new THREE.MeshStandardMaterial({color: 0xfff4dd, emissive: 0xffd79a, emissiveIntensity: 1.8});
+  const addCanLight = (parent, x, y, z) => {
+    const ring = new THREE.Mesh(canTrimGeo, trimMat);
+    ring.position.set(x, y, z);
+    parent.add(ring);
+    const lens = new THREE.Mesh(canLensGeo, canGlowMat);
+    lens.position.set(x, y - 0.008, z);
+    parent.add(lens);
+  };
+  for (const [cx, cz] of [
+    [-6.3, 4.2], [-6.3, -3.2], [-7.0, 0.25], [-1.3, -2.5], [3.65, 1.4], [3.65, -0.8], [3.95, -4.0], [3.8, 5.2], [9.5, 2.9],
+  ]) addCanLight(floor2Group, cx, Y2 - 0.21, cz);
+  for (const [cx, cz] of [
+    [-6.1, -2.2], [-6.1, 4.4], [-2.25, -3.0], [0.8, -3.2], [4.3, -3.2], [4.7, 0.35], [4.6, 2.8], [4.6, 5.4],
+  ]) addCanLight(roofGroup, cx, 6.38, cz);
 
   // =========================================================================
   // 3. ARCHITECTURAL FIXTURES, INTERIORS & ANIMATED LIGHTING DETAILS
@@ -811,9 +830,9 @@ export function buildKnightHouseScene(scene, renderer) {
 
   let houseReady = false;
   const readyPromise = Promise.all([
-    loadHouseShell('./models/house/house_f1.glb', './textures/ao_floor1.jpg', floor1Group, '14431 Floor 1'),
-    loadHouseShell('./models/house/house_f2.glb', './textures/ao_floor2.jpg', floor2Group, '14431 Floor 2'),
-    loadHouseShell('./models/house/house_roof.glb', './textures/ao_roof.jpg', roofGroup, '14431 Hip Roof'),
+    loadHouseShell('./models/house/house_f1.glb', './textures/ao_floor1.jpg', './textures/lm_floor1.jpg', floor1Group, '14431 Floor 1'),
+    loadHouseShell('./models/house/house_f2.glb', './textures/ao_floor2.jpg', './textures/lm_floor2.jpg', floor2Group, '14431 Floor 2'),
+    loadHouseShell('./models/house/house_roof.glb', './textures/ao_roof.jpg', null, roofGroup, '14431 Hip Roof'),
     loadHeroProps(),
   ]).then(() => {
     houseReady = true;
@@ -949,6 +968,8 @@ export function buildKnightHouseScene(scene, renderer) {
     hemi.intensity = p.hemiIntensity;
     for (const el of edisonLights) el.intensity = p.edisonIntensity;
     for (const il of interiorLights) il.intensity = p.interiorIntensity;
+    const lmScale = p.sunIntensity < 0.5 ? 0.34 : 0.78;
+    for (const m of lightmappedMats) m.lightMapIntensity = lmScale;
     bulbMat.emissiveIntensity = 0.35 + p.edisonIntensity * 1.3;
     sconceMat.emissiveIntensity = 0.35 + p.edisonIntensity * 1.4;
     djLight.intensity = p.djIntensity;

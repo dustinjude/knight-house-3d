@@ -36,6 +36,15 @@ export function loadAoTex(url) {
   return tex;
 }
 
+export function loadLightMapTex(url) {
+  const tex = loader.load(url);
+  tex.flipY = false;
+  tex.encoding = THREE.sRGBEncoding;
+  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.anisotropy = 4;
+  return tex;
+}
+
 export function makeSignTex(title, subtitle, bg = '#0f131c', accent = '#e0b741') {
   const c = makeCanvas(512, 192);
   const ctx = c.getContext('2d');
@@ -321,7 +330,8 @@ export function createHouseMaterials() {
   });
 
   // Solid & Architectural Finish Materials
-  const interiorWallMat = new THREE.MeshStandardMaterial({color: 0xded7cb, roughness: 0.88, envMapIntensity: 0.20});
+  const interiorWallMat = new THREE.MeshStandardMaterial({color: 0xe2dcd2, roughness: 0.88, envMapIntensity: 0.22});
+  const ceilingMat = new THREE.MeshStandardMaterial({color: 0xf4f2ee, roughness: 0.92, envMapIntensity: 0.18});
   const cinemaWallMat = new THREE.MeshStandardMaterial({color: 0x1d222e, roughness: 0.92, envMapIntensity: 0.18});
   const trimMat = new THREE.MeshStandardMaterial({color: 0xf0ece4, roughness: 0.54, envMapIntensity: 0.28});
   const shutterMat = new THREE.MeshStandardMaterial({color: 0x242a34, roughness: 0.62, envMapIntensity: 0.30});
@@ -369,6 +379,7 @@ export function createHouseMaterials() {
     deck: deckWoodMat,
     carpet: carpetMat,
     interior_wall: interiorWallMat,
+    ceiling: ceilingMat,
     cinema_wall: cinemaWallMat,
     trim: trimMat,
     shutter: shutterMat,

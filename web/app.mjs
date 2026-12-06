@@ -876,6 +876,20 @@ function stepFrame(dt) {
     player.pos.addScaledVector(right, mx * spd);
     player.pos.x = Math.max(-24, Math.min(24, player.pos.x));
     player.pos.z = Math.max(-24, Math.min(28, player.pos.z));
+    // Walkable 1F <-> Center Staircase <-> 2F Elevation (stairs climb RIGHT x=+1.1 -> LEFT x=-3.5 at z=0.4..1.7)
+    if (!player.droneMode) {
+      const px = player.pos.x, pz = player.pos.z;
+      if (pz >= 0.38 && pz <= 1.72 && px >= -3.65 && px <= 1.25) {
+        const t = Math.max(0, Math.min(1, (1.10 - px) / 4.55));
+        player.pos.y = 1.75 + t * 3.30; // Smoothly walks up from 1.75m (1F) to 5.05m (2F)!
+      } else if (player.pos.y > 3.4) {
+        // Stay at Floor 2 height while inside 2F footprint or 2F balcony
+        if (px < -8.8 || px > 6.6 || pz < -10.6 || pz > 7.2) player.pos.y = 1.75;
+        else player.pos.y = 5.05;
+      } else {
+        player.pos.y = 1.75;
+      }
+    }
     syncCamera();
   }
 
@@ -987,6 +1001,17 @@ window.addEventListener('resize', () => {
 window.__kh = {
   setLighting,
   jumpToRoom,
+  setPose(x, y, z, lx, ly, lz) {
+    player.droneMode = false;
+    world.setCutaway(0);
+    syncCutawayBtn(0);
+    player.pos.set(x, y, z);
+    const dir = new THREE.Vector3(lx - x, ly - y, lz - z).normalize();
+    player.yaw = Math.atan2(-dir.x, -dir.z);
+    player.pitch = Math.asin(Math.max(-0.92, Math.min(0.85, dir.y)));
+    syncCamera();
+    renderer.render(scene, camera);
+  },
   lookAtGrizzly,
   lookAtJulia,
   lookAtActor,
