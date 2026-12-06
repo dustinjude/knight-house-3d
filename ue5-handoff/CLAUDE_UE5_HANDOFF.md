@@ -13,13 +13,14 @@
      - `DT_Rooms_14431.json` — Exact room centers (UE5 cm, Z-up) and interactive station IDs.
      - `DT_HouseEvents.json` — Consequence Director drama hooks.
      - `DT_Dialogue_FridayNight.json` — 7 complete Friday-Night UCF house-party scenes (21 branching choices across Garage Beer Pong, Living Room DJ Booth, Kitchen Island, Screened Lanai Sister Alliance, 2F Movie Room, 2F Balcony SR-528 Run, and Grizzly).
-     - **Ready-to-compile UE5 C++ Core (`ue5-handoff/cpp/` — 11 files):**
+     - **Ready-to-compile UE5 C++ Core (`ue5-handoff/cpp/` — 13 files):**
        - `KnightHouseTypes.h`, `KnightHouseDirectorSubsystem.h/.cpp` — direct `UGameInstanceSubsystem` port of `server/director-core.mjs` with Melanie/Lianna Sister Alliance propagation and Blueprint delegates (`OnMetersUpdated`, `OnRippleTriggered`, `OnClutterChanged`).
        - `KnightHouseInteractable.h/.cpp` — reusable `AActor` room station with proximity `USphereComponent` trigger and Blueprint interact hooks for Beer Pong, DJ Booth, Movie Projector, Kitchen Island, and Balcony stations.
        - `KnightHouseCharacterBase.h/.cpp` — MetaHuman NPC base `ACharacter` wired directly to `UKnightHouseDirectorSubsystem` + `DT_Cast36` mood/trust/loyalty updates.
        - `KnightHouseSaveGame.h/.cpp` — Mac & iOS `USaveGame` slot storing all 36 character relationships, meters, completed scenes, Beer Pong best score, and DJ Deck best combo.
        - `KnightHouseHUDWidgetBase.h/.cpp` — UMG `UUserWidget` base auto-bound to `UKnightHouseDirectorSubsystem` (`OnMetersChangedBP`, `OnRippleAlertBP`).
-       - Run `./ue5-handoff/scripts/setup_mac_m5_max.sh /path/to/KnightHouseUE` to verify Mac M5 Max readiness and copy all 11 C++ files straight into `Source/KnightHouseUE/`!
+       - `KnightHouseLocalLLMClient.h/.cpp` — Zero-cost **Local 70B LLM NPC Brain** wired for Ollama / llama.cpp (`http://127.0.0.1:11434/api/chat`) on your **Mac M5 Max 128 GB** for unscripted MetaHuman voice/Audio2Face conversations!
+       - Run `./ue5-handoff/scripts/setup_mac_m5_max.sh /path/to/KnightHouseUE` to verify Mac M5 Max readiness and copy all 13 C++ files straight into `Source/KnightHouseUE/`!
 
 ## Recommended Work Split for Claude Code on Mac M5 Max
 1. **Drop in C++ Gameplay Core (`ue5-handoff/cpp/`):**

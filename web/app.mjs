@@ -6,6 +6,9 @@ import {createAudioEngine} from './audio-engine.mjs';
 import {createBeerPongGame} from './beer-pong.mjs';
 import {createDjMixer} from './dj-mixer.mjs';
 import {createMinimap} from './minimap.mjs';
+import {createSr528Game} from './sr528-run.mjs';
+import {createPhotoMode} from './photo-mode.mjs';
+import {renderSocialWeb} from './social-web.mjs';
 import {NIGHT_SLOTS, INITIAL_MESSAGES, reactionMessagesForAction, evaluateNightEnding} from './group-chat.mjs';
 
 const qs = new URLSearchParams(location.search);
@@ -1025,6 +1028,108 @@ function toggleMinimap(force) {
   return minimapVisible;
 }
 
+// --- Playable SR-528 Beachline Midnight-to-Sunrise Arcade Driving Mini-Game ---
+const driveModal = document.getElementById('driveModal');
+const sr528Game = createSr528Game({
+  canvas: document.getElementById('driveCanvas'),
+  hudEl: document.getElementById('driveHud'),
+  statusEl: document.getElementById('driveStatus'),
+  carBtns: document.querySelectorAll('.car-btn'),
+  nitroBtn: document.getElementById('driveNitro'),
+  audio,
+  async onComplete({carName, stars, radarHits, timeSec}) {
+    completedScenesSet.add('scene_2f_balcony');
+    try { localStorage.setItem(SCENES_DONE_KEY, JSON.stringify([...completedScenesSet])); } catch {}
+    closeDrive();
+    await sendEvent({actionType: 'spontaneous_road_trip', targetId: 'taran'});
+    pushChatMessages([
+      {sender: 'Taran (Bed 2)', color: '#38e8ff', text: `WE MADE IT TO COCOA BEACH PIER IN ${timeSec}s IN THE ${carName.toUpperCase()}!! (${stars}★ · ${radarHits} radar pings) 🌅`},
+    ]);
+    showToast(
+      'COCOA BEACH PIER SUNRISE! 🌅',
+      `Completed the 45-mile SR-528 Beachline Run in ${timeSec}s (${carName} · ${stars}★)!`,
+      radarHits ? `Orange County radar pings: ${radarHits}` : 'Clean run — zero tickets!',
+      'SUNRISE LEGENDS',
+    );
+    updateMetersUI();
+  },
+});
+
+function openDrive() {
+  closeDrawer();
+  closeSceneCard();
+  closePong();
+  closeDj();
+  closeSnap();
+  driveModal?.classList.add('open');
+  sr528Game.start();
+}
+
+function closeDrive() {
+  sr528Game.stop();
+  driveModal?.classList.remove('open');
+}
+document.getElementById('driveClose')?.addEventListener('click', closeDrive);
+
+// --- Live UCF Polaroid / Snap Story Camera Mode ---
+const snapModal = document.getElementById('snapModal');
+let latestSnap = null;
+function currentRoomHint() {
+  if (player.pos.y > 3.4) {
+    if (player.pos.z < -6.4) return '2F Balcony';
+    if (player.pos.x > -4.6 && player.pos.x < -0.5) return '2F Movie Room';
+    return 'Floor 2';
+  }
+  if (player.pos.x > 6.0) return '3-Car Garage';
+  if (player.pos.z < -7.2) return 'Lanai & Backyard';
+  if (player.pos.x > 1.3) return 'Kitchen Island';
+  if (player.pos.z < -0.5) return 'Main Living DJ';
+  return '14431 Front Entry';
+}
+
+const photoMode = createPhotoMode({
+  glCanvas: canvas,
+  renderNow: () => renderer.render(scene, camera),
+  getContextInfo: () => ({
+    timeLabel: currentNightSlot().time,
+    roomHint: currentRoomHint(),
+    lightingPreset: gameState.lightingPreset,
+    partyEnergy: gameState.meters.partyEnergy,
+    kelseyPatience: gameState.meters.kelseyPatience,
+  }),
+});
+
+function takeSnap() {
+  closeDrawer();
+  closeSceneCard();
+  closePong();
+  closeDj();
+  closeDrive();
+  audio.sfxChoice();
+  const snap = photoMode.captureSnap();
+  latestSnap = snap;
+  const img = document.getElementById('snapPreviewImg');
+  if (img) img.src = snap.dataUrl;
+  const cmt = document.getElementById('snapComment');
+  if (cmt) cmt.textContent = `${snap.comment.author}: "${snap.comment.text}"`;
+  pushChatMessages([{sender: snap.comment.author, color: '#f0c24b', text: `📸 [Replied to Dustin's ${snap.room} Snap] ${snap.comment.text}`}]);
+  snapModal?.classList.add('open');
+  return snap;
+}
+
+function closeSnap() {
+  snapModal?.classList.remove('open');
+}
+document.getElementById('snapClose')?.addEventListener('click', closeSnap);
+document.getElementById('snapKeep')?.addEventListener('click', closeSnap);
+document.getElementById('snapDownload')?.addEventListener('click', () => {
+  if (!latestSnap) return;
+  const a = document.createElement('a');
+  a.href = latestSnap.dataUrl;
+  a.download = `KnightHouse_${latestSnap.id}.jpg`;
+  a.click();
+});
+
 // --- Friday Night Ending Recap Modal ---
 const endingModal = document.getElementById('endingModal');
 
@@ -1033,6 +1138,8 @@ function openEnding() {
   closeSceneCard();
   closePong();
   closeDj();
+  closeDrive();
+  closeSnap();
   const res = evaluateNightEnding(gameState, completedScenesSet.size, pongBest);
   const badge = document.getElementById('endingBadge');
   badge.textContent = res.badge;
@@ -1107,7 +1214,12 @@ function openScene(sceneId, teleport = false) {
           🎧 Launch Live Neon DJ Deck (Touch Turntable!)
           <small style="color:var(--gold);">4 UCF Tracks · Beat-Drop Ring · Bass HOA Risk!</small>
         </button>`
-      : '';
+      : sc.id === 'scene_2f_balcony'
+        ? `<button class="choice-btn" id="launchLiveDriveBtn" style="background:rgba(255,61,127,0.22);border-color:var(--pink);">
+            🚗 Drive SR-528 to Cocoa Beach Pier! (Arcade Run!)
+            <small style="color:var(--gold);">Pick FJ Cruiser / BMW M3 / VW Golf / '90s Sedan · 45 mi Sunrise Sprint!</small>
+          </button>`
+        : '';
   choicesEl.innerHTML = miniGameBtnHtml + sc.choices.map((ch, idx) => `
     <button class="choice-btn" data-cidx="${idx}">
       ${ch.label}
@@ -1116,6 +1228,7 @@ function openScene(sceneId, teleport = false) {
   `).join('');
   choicesEl.querySelector('#launchLivePongBtn')?.addEventListener('click', () => openPong());
   choicesEl.querySelector('#launchLiveDjBtn')?.addEventListener('click', () => openDj());
+  choicesEl.querySelector('#launchLiveDriveBtn')?.addEventListener('click', () => openDrive());
   for (const btn of choicesEl.querySelectorAll('.choice-btn[data-cidx]')) {
     btn.onclick = async () => {
       audio.sfxChoice();
@@ -1238,6 +1351,20 @@ djChip.className = 'chip cyan';
 djChip.textContent = 'DJ Deck';
 djChip.onclick = () => openDj();
 lightStrip.appendChild(djChip);
+
+const driveChip = document.createElement('button');
+driveChip.id = 'chipDrive';
+driveChip.className = 'chip pin-on';
+driveChip.textContent = 'SR-528 Run';
+driveChip.onclick = () => openDrive();
+lightStrip.appendChild(driveChip);
+
+const snapChip = document.createElement('button');
+snapChip.id = 'chipSnap';
+snapChip.className = 'chip';
+snapChip.textContent = 'Snap 📸';
+snapChip.onclick = () => takeSnap();
+lightStrip.appendChild(snapChip);
 
 const mapChip = document.createElement('button');
 mapChip.id = 'chipMap';
@@ -1424,6 +1551,37 @@ function renderDrawer() {
     return;
   }
 
+  if (activeTab === 'snaps') {
+    const snaps = photoMode.getSnaps();
+    drawerBody.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;">
+        <div class="cast-stats">Friday Night Photo Roll (${snaps.length} saved · tap any snap to view)</div>
+        <button class="chip on" id="btnSnapNow">Snap Now 📸</button>
+      </div>
+      ${snaps.length ? `<div class="snap-grid">
+        ${snaps.map((s, idx) => `
+          <div class="snap-thumb" data-sidx="${idx}">
+            <img src="${s.dataUrl}" alt="${escHtml(s.room)}" />
+            <div><b>${escHtml(s.room)}</b> · ${escHtml(s.time)}</div>
+          </div>
+        `).join('')}
+      </div>` : '<div class="cast-stats">No snaps yet! Tap <b>Snap 📸</b> in the top bar anywhere around 14431 Stamford Cir to save a UCF geo-filtered Polaroid.</div>'}
+    `;
+    drawerBody.querySelector('#btnSnapNow')?.addEventListener('click', () => takeSnap());
+    for (const el of drawerBody.querySelectorAll('.snap-thumb')) {
+      el.onclick = () => {
+        const s = snaps[Number(el.dataset.sidx)];
+        if (!s) return;
+        latestSnap = s;
+        document.getElementById('snapPreviewImg').src = s.dataUrl;
+        document.getElementById('snapComment').textContent = `${s.comment.author}: "${s.comment.text}"`;
+        closeDrawer();
+        snapModal?.classList.add('open');
+      };
+    }
+    return;
+  }
+
   if (activeTab === 'cast') {
     const all = Object.values(gameState.relationships);
     const list = all.filter(c => {
@@ -1432,14 +1590,22 @@ function renderDrawer() {
       if (castFilter === 'main') return c.group === 'main_house_crew';
       return true;
     });
+    const selChar = gameState.relationships[window.__khSelectedWebId || 'melanie'] || gameState.relationships.kelsey;
     drawerBody.innerHTML = `
       <div class="cast-filter">
-        <button class="chip ${castFilter === 'residents' ? 'on' : ''}" data-cf="residents">House + Grizzly (7)</button>
+        <button class="chip ${castFilter === 'web' ? 'on' : ''}" data-cf="web">🕸️ Social Web</button>
+        <button class="chip ${castFilter === 'residents' ? 'on' : ''}" data-cf="residents">House + Dog (7)</button>
         <button class="chip ${castFilter === 'dustin' ? 'on' : ''}" data-cf="dustin">Dustin's Group (6)</button>
         <button class="chip ${castFilter === 'main' ? 'on' : ''}" data-cf="main">Main Crew (30)</button>
         <button class="chip ${castFilter === 'all' ? 'on' : ''}" data-cf="all">All (36)</button>
       </div>
-      ${list.map(c => {
+      ${castFilter === 'web' ? `
+        <canvas id="socialWebCanvas" width="360" height="330"></canvas>
+        ${selChar ? `<div class="cast-card" style="border-color:rgba(255,61,127,0.45);">
+          <div class="cast-top"><span class="cast-name">${escHtml(selChar.displayTag)}</span><span class="badge pink">${escHtml(selChar.mood)}</span></div>
+          <div class="cast-stats">Trust <b>${selChar.trust}</b> · Loyalty <b>${selChar.loyalty}</b> · Drama <b>${selChar.drama}</b> ${selChar.familyLinks?.some(l => l.relation === 'sister') ? '· <b>Sister Alliance Active 💛</b>' : ''}</div>
+        </div>` : ''}
+      ` : list.map(c => {
         const badges = [];
         if (c.isOwner) badges.push('<span class="badge gold">Homeowner · Bed 1</span>');
         else if (c.isPlayer) badges.push('<span class="badge gold">You · Bed 3</span>');
@@ -1453,6 +1619,15 @@ function renderDrawer() {
         </div>`;
       }).join('')}
     `;
+    if (castFilter === 'web') {
+      const webCanvas = drawerBody.querySelector('#socialWebCanvas');
+      if (webCanvas) {
+        renderSocialWeb(webCanvas, gameState, window.__khSelectedWebId || 'melanie', id => {
+          window.__khSelectedWebId = id;
+          renderDrawer();
+        });
+      }
+    }
     for (const b of drawerBody.querySelectorAll('[data-cf]')) {
       b.onclick = () => { castFilter = b.dataset.cf; renderDrawer(); };
     }
@@ -1719,6 +1894,16 @@ window.__kh = {
   closeDj,
   demoDjDrop: () => djMixer.demoPerfectDropForQa(),
   finishDjSet: () => djMixer.finishSet(),
+  openDrive,
+  closeDrive,
+  demoDriveSunset: () => sr528Game.demoSunsetCruiseForQa(),
+  takeSnap,
+  closeSnap,
+  openSocialWeb(focusId = 'melanie') {
+    window.__khSelectedWebId = focusId;
+    castFilter = 'web';
+    openDrawer('cast');
+  },
   toggleMinimap,
   openEnding,
   closeEnding,
