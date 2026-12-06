@@ -79,6 +79,10 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, {'Content-Type': 'application/json; charset=utf-8'});
       return res.end(readFileSync(join(ROOT, 'data', 'cast_seed.json')));
     }
+    if (p === '/data/friday_night_scenes.json') {
+      res.writeHead(200, {'Content-Type': 'application/json; charset=utf-8'});
+      return res.end(readFileSync(join(ROOT, 'data', 'friday_night_scenes.json')));
+    }
     if (p === '/shared/director-core.mjs') {
       res.writeHead(200, {'Content-Type': 'application/javascript; charset=utf-8'});
       return res.end(readFileSync(join(ROOT, 'server', 'director-core.mjs')));

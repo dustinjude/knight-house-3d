@@ -110,4 +110,31 @@ const manifest = {
   })),
 };
 writeFileSync(join(DATA_OUT, 'AssetManifest.json'), JSON.stringify(manifest, null, 2));
-console.log(`Wrote UE5 DataTables (${dtCast.length} cast, ${dtRooms.length} rooms, ${dtEvents.length} events) + AssetManifest.json`);
+
+// 5. UE5 DataTable: DT_Dialogue_FridayNight.json (flattened branching scenes)
+const scenesPack = JSON.parse(readFileSync(join(REPO, 'data/friday_night_scenes.json'), 'utf8'));
+const dtDialogue = [];
+for (const sc of scenesPack.scenes) {
+  for (const ch of sc.choices) {
+    dtDialogue.push({
+      Name: `${sc.id}_${ch.id}`,
+      SceneId: sc.id,
+      SceneTitle: sc.title,
+      RoomId: sc.room,
+      StationId: sc.station,
+      Speaker: sc.speaker,
+      Prompt: sc.prompt,
+      ChoiceLabel: ch.label,
+      TargetCharacterId: ch.targetId,
+      Response: ch.response,
+      PartyEnergyDelta: ch.deltas.partyEnergy ?? 0,
+      HouseHeatDelta: ch.deltas.houseHeat ?? 0,
+      CampusRepDelta: ch.deltas.campusRep ?? 0,
+      TrustDelta: ch.deltas.trust ?? 0,
+      DramaDelta: ch.deltas.drama ?? 0,
+    });
+  }
+}
+writeFileSync(join(DATA_OUT, 'DT_Dialogue_FridayNight.json'), JSON.stringify(dtDialogue, null, 2));
+
+console.log(`Wrote UE5 DataTables (${dtCast.length} cast, ${dtRooms.length} rooms, ${dtEvents.length} events, ${dtDialogue.length} dialogue rows) + AssetManifest.json`);

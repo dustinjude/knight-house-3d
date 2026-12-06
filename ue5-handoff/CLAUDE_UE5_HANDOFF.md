@@ -8,15 +8,16 @@
   1. **Exact 14431 Stamford Cir 3D Architecture** (`ue5-handoff/assets/house/SM_14431_Floor1.fbx`, `SM_14431_Floor2.fbx`, `SM_14431_Roof.fbx`, `SM_14431_FullHouse.fbx`) — true cut-out windows, open framed doorways into every room, dual-sided stucco/drywall walls, walkable stairs + open 2-story atrium, Screened Lanai, Huge 2F Balcony, and Side-Entry 3-Car Garage.
   2. **Driveway Fleet & Hero Props** (`ue5-handoff/assets/props/`) — Voodoo Blue **Toyota FJ Cruiser**, Silver **E46 BMW M3**, Black **Mk5 VW Golf GTI**, Champagne **'90s Toyota Camry** *(strictly zero trucks!)*, **Gnarled Florida Live Oaks**, **Tufted Charcoal Sectional**, and **61-bone Rigged Grizzly**.
   3. **10 Core UCF Crew MetaHuman Source Packs** (`ue5-handoff/metahumans/<id>/`) — cropped head-bust OBJs (`*_head_bust.obj`) + 4-view 2K Lightstage photos (`view1_front.jpg`..`view4_back.jpg`) for UE 5.7/5.8+ **Mesh to MetaHuman** conforming (plus full-body 80K GLBs in `web/models/`). *Note: Real character names are intentionally unbound until Dustin approves each MetaHuman.*
-  4. **Canonical Game Data (`ue5-handoff/data/`):**
+  4. **Canonical Game Data (`ue5-handoff/data/`) & Drop-In UE5 C++ (`ue5-handoff/cpp/`):**
      - `DT_Cast36.json` — All 36 characters (6-bedroom residents: Bed 1 Master Kelsey [Owner], Bed 2 Taran, Bed 3 Dustin [Player], Bed 4 Roddy, Bed 5 Trevor, Bed 6 Jason; plus Grizzly, main crew, and Dustin's second friend group including sisters Melanie & Lianna).
      - `DT_Rooms_14431.json` — Exact room centers (UE5 cm, Z-up) and interactive station IDs.
      - `DT_HouseEvents.json` — Consequence Director drama hooks.
-     - Reference JS Consequence Director logic: `server/director-core.mjs` (port this cleanly to a UE5 `UGameInstanceSubsystem` in C++ or Blueprint!).
+     - `DT_Dialogue_FridayNight.json` — 7 complete Friday-Night UCF house-party scenes (21 branching choices across Garage Beer Pong, Living Room DJ Booth, Kitchen Island, Screened Lanai Sister Alliance, 2F Movie Room, 2F Balcony SR-528 Run, and Grizzly).
+     - **Ready-to-compile UE5 C++ Subsystem (`ue5-handoff/cpp/`):** `KnightHouseTypes.h`, `KnightHouseDirectorSubsystem.h`, and `KnightHouseDirectorSubsystem.cpp` — direct `UGameInstanceSubsystem` port of `server/director-core.mjs` with Melanie/Lianna Sister Alliance propagation and Blueprint delegates (`OnMetersUpdated`, `OnRippleTriggered`, `OnClutterChanged`). Drop straight into `Source/KnightHouseUE/`!
 
 ## Recommended Work Split for Claude Code on Mac M5 Max
-1. **Consequence Director Subsystem (`UKnightHouseDirectorSubsystem`):**
-   - Port `server/director-core.mjs` into UE5 C++ / Blueprints backed by `DT_Cast36` + `SaveGame` (tracks `KelseyHeat`, `PartyEnergy`, per-character `Trust`/`Drama`, Melanie+Lianna sister alliance rule, cross-group collision detection, and persistent party clutter).
+1. **Drop in `UKnightHouseDirectorSubsystem` (`ue5-handoff/cpp/`):**
+   - Copy `KnightHouseTypes.h`, `KnightHouseDirectorSubsystem.h/.cpp` into `Source/KnightHouseUE/`, compile with Xcode on M5 Max, and wire `DT_Cast36` + `DT_Dialogue_FridayNight` to UMG widgets & `SaveGame`.
 2. **Interactive 14431 Room Stations:**
    - **3-Car Garage Beer Pong** (`F1_Garage3Car`) — tap/throw arc mini-game spawning Solo cup clutter & boosting hype.
    - **Main Living Room DJ Booth** (`F1_MainLiving`) — music track/volume slider driving dynamic lights + Kelsey HOA noise heat after 11 PM.

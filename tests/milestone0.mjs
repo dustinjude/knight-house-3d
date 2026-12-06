@@ -123,4 +123,18 @@ test('Lanes memory-queue scheduler enforces per-lane exclusivity and RAM ceiling
   assert.equal(canScheduleJob({lane: 'lane-consequence-ai', estMb: 512}, active, snap).ok, true);
 });
 
+test('Friday Night branching scenes & UE5 handoff DataTables validate cleanly', () => {
+  const scenes = JSON.parse(readFileSync(join(ROOT, 'data', 'friday_night_scenes.json'), 'utf8'));
+  assert.equal(scenes.scenes.length, 7);
+  for (const sc of scenes.scenes) {
+    assert.equal(sc.choices.length, 3, `${sc.id} must have 3 branching choices`);
+  }
+  const dtCast = JSON.parse(readFileSync(join(ROOT, 'ue5-handoff/data/DT_Cast36.json'), 'utf8'));
+  const dtRooms = JSON.parse(readFileSync(join(ROOT, 'ue5-handoff/data/DT_Rooms_14431.json'), 'utf8'));
+  const dtDialogue = JSON.parse(readFileSync(join(ROOT, 'ue5-handoff/data/DT_Dialogue_FridayNight.json'), 'utf8'));
+  assert.equal(dtCast.length, 36);
+  assert.equal(dtRooms.length, 21);
+  assert.equal(dtDialogue.length, 21);
+});
+
 console.log(`All ${passed} Knight House Milestone 0 tests passed.`);

@@ -24,7 +24,7 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.5));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.08;
+renderer.toneMappingExposure = 0.90;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -33,13 +33,21 @@ const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerH
 
 const world = buildKnightHouseScene(scene, renderer);
 
-// --- Load Cast Seed + Hydrate State (Local SQLite API if running, else localStorage standalone) ---
+// --- Load Cast Seed + Friday Night Scenes + Hydrate State ---
 const STATE_KEY = 'knight_house_state_v1';
 let apiAvailable = false;
 let castSeed = null;
+let fridayScenes = [];
 let gameState = null;
 
 async function initBackend() {
+  try {
+    const sRes = await fetch('./data/friday_night_scenes.json').catch(() => fetch('/data/friday_night_scenes.json'));
+    if (sRes?.ok) {
+      const sp = await sRes.json();
+      fridayScenes = sp.scenes || [];
+    }
+  } catch {}
   try {
     const r = await fetch('/api/state', {cache: 'no-store'});
     if (r.ok) {
@@ -65,6 +73,7 @@ async function initBackend() {
 }
 
 await initBackend();
+if (!Array.isArray(gameState.completedScenes)) gameState.completedScenes = [];
 world.syncClutter(gameState.clutter || []);
 
 // --- Grizzly (3D Meshy-7 Quadruped Golden Retriever / Lab Mix) ---
@@ -636,12 +645,119 @@ function showToast(title, body, sub = '', tag = '') {
   toastTimer = setTimeout(() => el.classList.remove('show'), 7500);
 }
 
+const SCENES_DONE_KEY = 'knight_house_completed_scenes_v1';
+const completedScenesSet = new Set(
+  (() => {
+    try { return JSON.parse(localStorage.getItem(SCENES_DONE_KEY) || '[]'); } catch { return []; }
+  })()
+);
+
 function updateMetersUI() {
   const m = gameState.meters;
   document.getElementById('mKelsey').textContent = m.kelseyPatience;
   document.getElementById('mHeat').textContent = m.houseHeat;
   document.getElementById('mParty').textContent = m.partyEnergy;
-  document.getElementById('mGuests').textContent = m.guestCount;
+  const done = completedScenesSet.size;
+  const total = fridayScenes.length || 7;
+  const storyEl = document.getElementById('mStory');
+  if (storyEl) storyEl.textContent = `${done}/${total}`;
+  const storyTab = document.querySelector('.tab[data-tab="story"]');
+  if (storyTab) storyTab.textContent = `Story (${done}/${total})`;
+}
+
+// --- Friday Night Interactive RPG Scenes & Proximity Prompts ---
+const SCENE_ANCHORS = {
+  scene_garage_pong: {pos: [8.6, 1.5, 2.4], cam: [6.9, 1.85, 5.1], look: [8.6, 1.25, 2.0], pill: 'Play: 3-Car Garage Beer Pong'},
+  scene_dj_booth: {pos: [0.35, 1.5, -4.2], cam: [-1.4, 1.8, -1.2], look: [0.4, 1.3, -4.4], pill: 'Mix: Living Room DJ Booth'},
+  scene_kitchen_invite: {pos: [2.4, 1.5, -2.5], cam: [0.2, 1.8, -1.0], look: [2.6, 1.35, -2.6], pill: 'Check Phone: Kitchen Island'},
+  scene_lanai_sisters: {pos: [-0.4, 1.5, -11.7], cam: [-0.4, 1.85, -15.4], look: [-0.4, 1.35, -11.7], pill: 'Talk: Backyard Sister Alliance'},
+  scene_movie_room: {pos: [-3.6, 4.8, -3.5], cam: [-2.0, 4.9, -1.8], look: [-3.8, 4.4, -4.8], pill: 'Start: 120" Movie Projector'},
+  scene_2f_balcony: {pos: [-1.4, 4.8, -8.5], cam: [-4.5, 4.95, -8.8], look: [-1.2, 4.5, -8.5], pill: 'Talk: 2F Balcony Midnight Call'},
+  scene_grizzly: {pos: [-1.6, 1.0, -14.8], cam: [-1.6, 1.55, -17.2], look: [-1.6, 0.7, -14.8], pill: 'Interact: Grizzly (House Dog)'},
+};
+
+const interactPill = document.getElementById('interactPill');
+const sceneCard = document.getElementById('sceneCard');
+let nearbySceneId = null;
+let activeSceneId = null;
+
+function closeSceneCard() {
+  activeSceneId = null;
+  sceneCard?.classList.remove('open');
+}
+document.getElementById('sceneClose')?.addEventListener('click', closeSceneCard);
+
+function openScene(sceneId, teleport = false) {
+  const sc = fridayScenes.find(s => s.id === sceneId);
+  if (!sc) return false;
+  closeDrawer();
+  if (teleport && SCENE_ANCHORS[sceneId]) {
+    const a = SCENE_ANCHORS[sceneId];
+    player.droneMode = false;
+    world.setCutaway(0);
+    syncCutawayBtn(0);
+    player.pos.set(a.cam[0], a.cam[1], a.cam[2]);
+    const dir = new THREE.Vector3(a.look[0] - a.cam[0], a.look[1] - a.cam[1], a.look[2] - a.cam[2]).normalize();
+    player.yaw = Math.atan2(-dir.x, -dir.z);
+    player.pitch = Math.asin(Math.max(-0.9, Math.min(0.85, dir.y)));
+    syncCamera();
+    if (manualMode) renderer.render(scene, camera);
+  }
+  activeSceneId = sc.id;
+  document.getElementById('sceneKicker').textContent = sc.speaker;
+  document.getElementById('sceneTitle').textContent = sc.title;
+  document.getElementById('scenePrompt').textContent = sc.prompt;
+  const choicesEl = document.getElementById('sceneChoices');
+  choicesEl.innerHTML = sc.choices.map((ch, idx) => `
+    <button class="choice-btn" data-cidx="${idx}">
+      ${ch.label}
+      <small>${ch.tag}</small>
+    </button>
+  `).join('');
+  for (const btn of choicesEl.querySelectorAll('.choice-btn')) {
+    btn.onclick = async () => {
+      const ch = sc.choices[Number(btn.dataset.cidx)];
+      closeSceneCard();
+      completedScenesSet.add(sc.id);
+      try { localStorage.setItem(SCENES_DONE_KEY, JSON.stringify([...completedScenesSet])); } catch {}
+      if (ch.setLighting) setLighting(ch.setLighting);
+      const ev = await sendEvent({actionType: ch.actionType || 'custom_say', targetId: ch.targetId, text: ch.label});
+      showToast(sc.title, ch.response, `${ch.tag} · ${ev?.bystanderReaction || ''}`, ev?.rippleEvent || '');
+      updateMetersUI();
+    };
+  }
+  sceneCard.classList.add('open');
+  return true;
+}
+
+interactPill?.addEventListener('click', () => {
+  if (nearbySceneId) openScene(nearbySceneId, false);
+});
+
+function updateProximityInteract() {
+  if (!interactPill || !fridayScenes.length || player.droneMode || pinMode || drawerOpen || activeSceneId) {
+    interactPill?.classList.remove('show');
+    return;
+  }
+  let bestId = null;
+  let bestD = 4.4;
+  for (const sc of fridayScenes) {
+    const anc = SCENE_ANCHORS[sc.id];
+    if (!anc) continue;
+    const tx = sc.id === 'scene_grizzly' ? grizzly.group.position.x : anc.pos[0];
+    const ty = sc.id === 'scene_grizzly' ? grizzly.group.position.y + 0.8 : anc.pos[1];
+    const tz = sc.id === 'scene_grizzly' ? grizzly.group.position.z : anc.pos[2];
+    const d = Math.hypot(player.pos.x - tx, (player.pos.y - ty) * 1.4, player.pos.z - tz);
+    if (d < bestD) { bestD = d; bestId = sc.id; }
+  }
+  nearbySceneId = bestId;
+  if (bestId) {
+    const done = completedScenesSet.has(bestId) ? ' ✓' : '';
+    interactPill.textContent = SCENE_ANCHORS[bestId].pill + done;
+    interactPill.classList.add('show');
+  } else {
+    interactPill.classList.remove('show');
+  }
 }
 
 async function sendEvent(packet) {
@@ -721,11 +837,12 @@ for (const [key, wp] of Object.entries(ROOM_WAYPOINTS)) {
 const drawer = document.getElementById('drawer');
 const drawerBody = document.getElementById('drawerBody');
 let drawerOpen = false;
-let activeTab = 'actions';
+let activeTab = 'story';
 let castFilter = 'residents';
 
 function openDrawer(tab) {
   if (tab) activeTab = tab;
+  closeSceneCard();
   drawerOpen = true;
   drawer.classList.add('open');
   for (const t of drawer.querySelectorAll('.tab')) t.classList.toggle('on', t.dataset.tab === activeTab);
@@ -741,14 +858,34 @@ for (const t of drawer.querySelectorAll('.tab')) {
 document.getElementById('drawerClose').onclick = closeDrawer;
 
 function renderDrawer() {
+  if (activeTab === 'story') {
+    const doneSet = completedScenesSet;
+    drawerBody.innerHTML = `
+      <div class="cast-stats" style="margin-bottom:8px">
+        Tap any Friday-Night moment below to jump straight to that room & play its branching choices (${doneSet.size}/${fridayScenes.length} played):
+      </div>
+      ${fridayScenes.map(sc => {
+        const done = doneSet.has(sc.id);
+        return `<button class="act-btn" data-scene="${sc.id}" style="width:100%;margin-bottom:7px;${done ? 'border-color:rgba(56,229,156,0.45);' : ''}">
+          ${done ? '✓ ' : '★ '}${sc.title}
+          <small>${sc.speaker} · 3 branching choices</small>
+        </button>`;
+      }).join('')}
+    `;
+    for (const b of drawerBody.querySelectorAll('[data-scene]')) {
+      b.onclick = () => openScene(b.dataset.scene, true);
+    }
+    return;
+  }
+
   if (activeTab === 'actions') {
     const actions = [
       ['pet_grizzly', 'Pet Grizzly', 'Boosts dog loyalty · calms chaos'],
-      ['toss_treat', 'Toss Treat', 'Triggers Grizzly pool-deck zoomies'],
+      ['toss_treat', 'Toss Treat', 'Triggers Grizzly patio zoomies'],
       ['crank_bass', 'Crank Bass (11PM)', 'Spikes party energy · Kelsey warning'],
       ['invite_dustin_group', 'Invite Dustin\'s Crew', 'Melanie, Lianna, Izzy, Rachel, Timmy, Gabe'],
-      ['beer_pong_challenge', 'Beer Pong vs Trevor', 'Kitchen island · spawns cup clutter'],
-      ['park_on_lawn', 'Park Truck on Lawn', 'Spawns tire ruts · infuriates Kelsey'],
+      ['beer_pong_challenge', 'Beer Pong vs Trevor', '3-Car Garage · spawns cup clutter'],
+      ['park_on_lawn', 'Park \'90s Sedan on Lawn', 'Spawns tire ruts · infuriates Kelsey'],
       ['cross_group_clash', 'Cross-Group Clash', 'Tests Melanie & Lianna sister backing'],
       ['spontaneous_road_trip', 'Cocoa Beach Run', 'SR-528 sunrise bonfire impulse trip'],
       ['cleanup_mess', 'Clean Up House', 'Clears clutter · rebuilds Kelsey trust'],
@@ -853,7 +990,7 @@ function renderDrawer() {
 }
 
 // Bottom dock buttons
-document.getElementById('btnPhone').onclick = () => (drawerOpen ? closeDrawer() : openDrawer('actions'));
+document.getElementById('btnPhone').onclick = () => (drawerOpen ? closeDrawer() : openDrawer('story'));
 const castCycleIds = [...CAST_SPECS.map(c => c.id), 'grizzly'];
 let castCycleIdx = 0;
 document.getElementById('btnCast').onclick = () => {
@@ -861,11 +998,13 @@ document.getElementById('btnCast').onclick = () => {
   castCycleIdx++;
   if (id === 'grizzly') {
     lookAtGrizzly();
-    sendEvent({actionType: 'pet_grizzly', targetId: 'grizzly'});
+    openScene('scene_grizzly', false);
   } else {
     const actor = castActors.get(id);
     lookAtActor(id, 'full');
-    showToast(actor.label, `${actor.sub} · Tap Studio for 4K Close-Up`);
+    const sc = fridayScenes.find(s => (s.actorIds || []).includes(id));
+    if (sc) showToast(actor.label, `${actor.sub} · Tap the gold button to interact!`);
+    else showToast(actor.label, `${actor.sub} · Tap Studio for 4K Close-Up`);
   }
 };
 document.getElementById('btnCutaway').onclick = () => {
@@ -885,6 +1024,7 @@ let elapsed = 0;
 function stepFrame(dt) {
   elapsed += dt;
   world.updateEnvironment(dt, elapsed, gameState.meters.partyEnergy);
+  updateProximityInteract();
 
   // Player locomotion
   let mx = player.moveX;
@@ -1061,6 +1201,8 @@ window.__kh = {
   triggerEvent: sendEvent,
   openDrawer,
   closeDrawer,
+  openScene,
+  closeSceneCard,
   async dropCenterPin(comment) {
     togglePinMode(true);
     return handlePinTap(window.innerWidth / 2, window.innerHeight / 2, comment);

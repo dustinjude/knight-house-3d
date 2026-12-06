@@ -125,13 +125,13 @@ const PRESET_ACTIONS = {
   },
   park_on_lawn: {
     targetId: 'kelsey',
-    dialogue: 'Kelsey looks out the front window at the lifted pickup straddling her St. Augustine grass: "Are you kidding me? Tell whoever owns that truck to move it NOW."',
+    dialogue: 'Kelsey looks out the front window at a buddy\'s lowered \'90s sedan straddling her St. Augustine grass: "Are you kidding me? Tell whoever parked on my lawn to move it NOW."',
     internalThought: 'HOA fine incoming by Monday morning if we leave tire ruts out there.',
     newMood: 'furious',
     mutations: {trustDelta: -14, loyaltyDelta: -8, dramaDelta: 16, houseHeatDelta: 22, partyEnergyDelta: 6, campusRepDelta: 5},
     bystanderReaction: 'Jason grabs his keys sighing: "I\'ll go spot them off the sprinklers before Kelsey locks the front door."',
     rippleEvent: 'Event.KelseyHouseWarning',
-    mess: {kind: 'tire_tracks', label: 'Front-lawn pickup tire tracks', x: -5.8, y: 0.02, z: 12.2},
+    mess: {kind: 'tire_tracks', label: 'Front-lawn sedan tire tracks', x: -5.8, y: 0.02, z: 12.2},
   },
   beer_pong_challenge: {
     targetId: 'trevor',
