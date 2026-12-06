@@ -1019,6 +1019,7 @@ window.__kh = {
   grizzlyStats: () => grizzly.modelStats,
   juliaLoaded: () => Boolean(castActors.get('julia')?.loaded),
   juliaStats: () => castActors.get('julia')?.modelStats || null,
+  houseLoaded: () => Boolean(world.isReady?.()),
   castLoadedCount: () => loadedCastCount,
   castExpectedCount: () => CAST_SPECS.length,
   castStats: () => Object.fromEntries([...castActors.entries()].map(([k, v]) => [k, v.modelStats])),
@@ -1026,3 +1027,4 @@ window.__kh = {
   pins: () => pinDebugger.pins,
   captureDataUrl: () => { renderer.render(scene, camera); return canvas.toDataURL('image/png'); },
 };
+world.readyPromise?.then(() => renderer.render(scene, camera));

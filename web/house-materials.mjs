@@ -1,13 +1,5 @@
-// High-Resolution Procedural PBR Material Generator (Albedo + Sobel Normal + Roughness + Alpha Foliage).
-// Designed for 14431 Stamford Cir (Knight House) in Three.js r128 with ACESFilmicToneMapping.
-
-function seededRand(seed) {
-  let s = seed >>> 0;
-  return () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 4294967296;
-  };
-}
+// Photorealistic 1024px PBR Material Library + Cycles Baked Ambient Occlusion + Florida Sunset Skybox.
+// Loads real photographic 1024px albedo + 512px Sobel normal maps from ./textures/ for 14431 Stamford Cir.
 
 function makeCanvas(w, h) {
   const c = document.createElement('canvas');
@@ -16,55 +8,31 @@ function makeCanvas(w, h) {
   return c;
 }
 
-// Convert a grayscale height canvas into a true tangent-space Normal Map via Sobel filter
-function heightCanvasToNormalTex(heightCanvas, strength = 2.4, repeatX = 1, repeatY = 1) {
-  const w = heightCanvas.width;
-  const h = heightCanvas.height;
-  const src = heightCanvas.getContext('2d').getImageData(0, 0, w, h).data;
-  const outC = makeCanvas(w, h);
-  const outCtx = outC.getContext('2d');
-  const outImg = outCtx.createImageData(w, h);
-  const dst = outImg.data;
-
-  const sample = (x, y) => {
-    const xx = ((x % w) + w) % w;
-    const yy = ((y % h) + h) % h;
-    return src[(yy * w + xx) * 4] / 255;
-  };
-
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const tl = sample(x - 1, y - 1), t = sample(x, y - 1), tr = sample(x + 1, y - 1);
-      const l = sample(x - 1, y), r = sample(x + 1, y);
-      const bl = sample(x - 1, y + 1), b = sample(x, y + 1), br = sample(x + 1, y + 1);
-      const dx = (tr + 2 * r + br) - (tl + 2 * l + bl);
-      const dy = (bl + 2 * b + br) - (tl + 2 * t + tr);
-      let nx = -dx * strength;
-      let ny = -dy * strength;
-      let nz = 1.0;
-      const inv = 1 / Math.hypot(nx, ny, nz);
-      nx *= inv; ny *= inv; nz *= inv;
-      const idx = (y * w + x) * 4;
-      dst[idx] = Math.round((nx * 0.5 + 0.5) * 255);
-      dst[idx + 1] = Math.round((ny * 0.5 + 0.5) * 255);
-      dst[idx + 2] = Math.round((nz * 0.5 + 0.5) * 255);
-      dst[idx + 3] = 255;
-    }
-  }
-  outCtx.putImageData(outImg, 0, 0);
-  const tex = new THREE.CanvasTexture(outC);
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(repeatX, repeatY);
-  tex.anisotropy = 4;
-  return tex;
-}
-
 function finalizeTex(canvas, repeatX = 1, repeatY = 1, srgb = true) {
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeatX, repeatY);
   if (srgb) tex.encoding = THREE.sRGBEncoding;
   tex.anisotropy = 8;
+  return tex;
+}
+
+const loader = new THREE.TextureLoader();
+
+function loadPbrTex(url, repeatX = 1, repeatY = 1, srgb = true) {
+  const tex = loader.load(url);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeatX, repeatY);
+  if (srgb) tex.encoding = THREE.sRGBEncoding;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+export function loadAoTex(url) {
+  const tex = loader.load(url);
+  tex.flipY = false; // glTF UV2 convention!
+  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.anisotropy = 4;
   return tex;
 }
 
@@ -116,12 +84,10 @@ export function makeMovieScreenTex() {
   grad.addColorStop(1, '#060911');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 512, 288);
-  // Cinematic widescreen letterbox bars
   ctx.fillStyle = '#030407';
   ctx.fillRect(0, 0, 512, 28);
   ctx.fillRect(0, 260, 512, 28);
-  // Glowing horizon / UCF stadium night lights silhouette
-  ctx.fillStyle = 'rgba(240,194,75,0.22)';
+  ctx.fillStyle = 'rgba(240,194,75,0.24)';
   ctx.beginPath();
   ctx.arc(256, 182, 130, Math.PI, 0);
   ctx.fill();
@@ -144,7 +110,6 @@ export function makeTvScreenTex() {
   g.addColorStop(1, '#0a1812');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 512, 288);
-  // Football yard lines
   ctx.strokeStyle = 'rgba(255,255,255,0.28)';
   ctx.lineWidth = 3;
   for (let x = 48; x < 480; x += 54) {
@@ -153,7 +118,6 @@ export function makeTvScreenTex() {
     ctx.lineTo(x, 258);
     ctx.stroke();
   }
-  // Scorebug bar
   ctx.fillStyle = 'rgba(10,12,18,0.88)';
   ctx.fillRect(28, 226, 456, 42);
   ctx.fillStyle = '#f0c24b';
@@ -164,69 +128,26 @@ export function makeTvScreenTex() {
   return finalizeTex(c, 1, 1, true);
 }
 
-export function makeOakLeafClusterTex() {
+function makeOakLeafClusterTex() {
   const c = makeCanvas(256, 256);
   const ctx = c.getContext('2d');
   ctx.clearRect(0, 0, 256, 256);
-  const rand = seededRand(4431);
-  // Fine woody twig lines inside cluster
-  ctx.strokeStyle = '#3b2e21';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(128, 232);
-  ctx.quadraticCurveTo(124, 148, 128, 56);
-  ctx.moveTo(126, 155); ctx.lineTo(68, 102);
-  ctx.moveTo(126, 140); ctx.lineTo(192, 92);
-  ctx.stroke();
-
-  // 75 overlapping Florida Live Oak elliptical leaves with specular/shade depth
+  let s = 4431;
+  const rand = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
   const greens = ['#1f3d1c', '#294e23', '#34602b', '#3e6e32', '#23441e', '#497a38'];
-  for (let i = 0; i < 78; i++) {
+  for (let i = 0; i < 82; i++) {
     const ang = rand() * Math.PI * 2;
     const rad = Math.pow(rand(), 0.62) * 96;
     const x = 128 + Math.cos(ang) * rad;
     const y = 124 + Math.sin(ang) * rad * 0.92;
-    const rw = 11 + rand() * 14;
-    const rh = 6 + rand() * 7;
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(rand() * Math.PI);
     ctx.fillStyle = greens[Math.floor(rand() * greens.length)];
     ctx.beginPath();
-    ctx.ellipse(0, 0, rw, rh, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, 11 + rand() * 14, 6 + rand() * 7, 0, 0, Math.PI * 2);
     ctx.fill();
-    // Subtle sun-lit leaf midrib
-    ctx.strokeStyle = 'rgba(180,215,120,0.18)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(-rw * 0.7, 0);
-    ctx.lineTo(rw * 0.7, 0);
-    ctx.stroke();
     ctx.restore();
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.encoding = THREE.sRGBEncoding;
-  tex.anisotropy = 4;
-  return tex;
-}
-
-export function makeSpanishMossTex() {
-  const c = makeCanvas(128, 256);
-  const ctx = c.getContext('2d');
-  ctx.clearRect(0, 0, 128, 256);
-  const rand = seededRand(8821);
-  for (let s = 0; s < 16; s++) {
-    let x = 22 + rand() * 84;
-    const len = 110 + rand() * 130;
-    ctx.strokeStyle = s % 2 ? 'rgba(148,158,132,0.78)' : 'rgba(118,128,104,0.72)';
-    ctx.lineWidth = 2.2 + rand() * 2.5;
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    for (let y = 16; y < len; y += 16) {
-      x += (rand() - 0.5) * 14;
-      ctx.lineTo(x, y);
-    }
-    ctx.stroke();
   }
   const tex = new THREE.CanvasTexture(c);
   tex.encoding = THREE.sRGBEncoding;
@@ -234,407 +155,124 @@ export function makeSpanishMossTex() {
 }
 
 export function createHouseMaterials() {
-  // 1. Florida Sand-Trowel Stucco (512x512 Albedo + Sobel Normal)
-  const stuccoC = makeCanvas(512, 512);
-  const stuccoH = makeCanvas(512, 512);
-  {
-    const ctx = stuccoC.getContext('2d');
-    const hctx = stuccoH.getContext('2d');
-    const rand = seededRand(14431);
-    ctx.fillStyle = '#c8b8a2';
-    ctx.fillRect(0, 0, 512, 512);
-    hctx.fillStyle = '#808080';
-    hctx.fillRect(0, 0, 512, 512);
-    // Subtle plaster trowel clouds
-    for (let i = 0; i < 420; i++) {
-      const x = rand() * 512, y = rand() * 512, r = 14 + rand() * 34;
-      const d = Math.floor((rand() - 0.5) * 18);
-      ctx.fillStyle = `rgba(${198 + d},${182 + d},${158 + d},0.16)`;
-      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-      const hv = 128 + d * 2;
-      hctx.fillStyle = `rgba(${hv},${hv},${hv},0.22)`;
-      hctx.beginPath(); hctx.arc(x, y, r, 0, Math.PI * 2); hctx.fill();
-    }
-    // Fine sand aggregate speckles
-    for (let i = 0; i < 14000; i++) {
-      const x = rand() * 512, y = rand() * 512;
-      const v = 178 + Math.floor(rand() * 40);
-      ctx.fillStyle = `rgb(${v},${v - 14},${v - 30})`;
-      ctx.fillRect(x, y, 2, 2);
-      const hv = 90 + Math.floor(rand() * 80);
-      hctx.fillStyle = `rgb(${hv},${hv},${hv})`;
-      hctx.fillRect(x, y, 2, 2);
-    }
-  }
+  // Photorealistic 1024px Albedo + 512px Normal Maps (tiled on world-meter Blender UV0!)
   const stuccoMat = new THREE.MeshStandardMaterial({
-    map: finalizeTex(stuccoC, 6, 3, true),
-    normalMap: heightCanvasToNormalTex(stuccoH, 1.35, 6, 3),
-    normalScale: new THREE.Vector2(0.7, 0.7),
+    map: loadPbrTex('./textures/stucco_albedo.jpg', 1, 1, true),
+    normalMap: loadPbrTex('./textures/stucco_normal.jpg', 1, 1, false),
+    normalScale: new THREE.Vector2(0.85, 0.85),
     roughness: 0.90,
-    envMapIntensity: 0.24,
+    envMapIntensity: 0.25,
   });
 
-  // 2. Architectural Charcoal Shingle Roof (512x512 Albedo + Deep Sobel Normal + Roughness)
-  const shC = makeCanvas(512, 512);
-  const shH = makeCanvas(512, 512);
-  {
-    const ctx = shC.getContext('2d');
-    const hctx = shH.getContext('2d');
-    const rand = seededRand(9902);
-    ctx.fillStyle = '#252930';
-    ctx.fillRect(0, 0, 512, 512);
-    hctx.fillStyle = '#404040';
-    hctx.fillRect(0, 0, 512, 512);
-    const rowH = 32;
-    for (let y = 0; y < 512; y += rowH) {
-      const off = ((y / rowH) % 2) * 34;
-      for (let x = -64; x < 576; x += 64) {
-        const w = 48 + Math.floor(rand() * 14);
-        const shade = 40 + Math.floor(rand() * 26);
-        // Architectural dimensional tab gradient (darker near top shadow, lighter lip)
-        const g = ctx.createLinearGradient(0, y, 0, y + rowH);
-        g.addColorStop(0, `rgb(${shade - 10},${shade - 8},${shade - 4})`);
-        g.addColorStop(0.75, `rgb(${shade + 6},${shade + 9},${shade + 14})`);
-        g.addColorStop(1, `rgb(${shade + 12},${shade + 15},${shade + 20})`);
-        ctx.fillStyle = g;
-        ctx.fillRect(x + off + 1, y + 1, w, rowH - 3);
-        // Shadow reveal line beneath each shingle course
-        ctx.fillStyle = 'rgba(8,10,14,0.75)';
-        ctx.fillRect(x + off, y + rowH - 3, 64, 3);
-
-        const hg = hctx.createLinearGradient(0, y, 0, y + rowH);
-        hg.addColorStop(0, '#555555');
-        hg.addColorStop(0.85, '#e2e2e2');
-        hg.addColorStop(1, '#181818');
-        hctx.fillStyle = hg;
-        hctx.fillRect(x + off + 1, y + 1, w, rowH - 2);
-      }
-    }
-    // Mineral granule grit
-    for (let i = 0; i < 16000; i++) {
-      const v = 30 + Math.floor(rand() * 52);
-      ctx.fillStyle = `rgba(${v},${v + 2},${v + 6},0.35)`;
-      ctx.fillRect(rand() * 512, rand() * 512, 2, 2);
-    }
-  }
   const shingleMat = new THREE.MeshStandardMaterial({
-    map: finalizeTex(shC, 9, 7, true),
-    normalMap: heightCanvasToNormalTex(shH, 3.0, 9, 7),
-    normalScale: new THREE.Vector2(1.2, 1.2),
-    roughness: 0.85,
+    map: loadPbrTex('./textures/shingle_albedo.jpg', 1, 1, true),
+    normalMap: loadPbrTex('./textures/shingle_normal.jpg', 1, 1, false),
+    normalScale: new THREE.Vector2(1.35, 1.35),
+    roughness: 0.84,
     envMapIntensity: 0.30,
   });
 
-  // 3. Stacked Florida Ledger Stone (Fireplace + Front Entry Wainscot + Columns)
-  const stC = makeCanvas(512, 512);
-  const stH = makeCanvas(512, 512);
-  {
-    const ctx = stC.getContext('2d');
-    const hctx = stH.getContext('2d');
-    const rand = seededRand(32826);
-    ctx.fillStyle = '#403b35';
-    ctx.fillRect(0, 0, 512, 512);
-    hctx.fillStyle = '#181818';
-    hctx.fillRect(0, 0, 512, 512);
-    let y = 0;
-    while (y < 512) {
-      const rh = 24 + Math.floor(rand() * 18);
-      let x = -Math.floor(rand() * 40);
-      while (x < 512) {
-        const rw = 52 + Math.floor(rand() * 68);
-        const base = 115 + Math.floor(rand() * 55);
-        const warm = Math.floor(rand() * 18);
-        ctx.fillStyle = `rgb(${base + warm},${base + Math.floor(warm * 0.6) - 6},${base - 16})`;
-        ctx.fillRect(x + 2, y + 2, rw - 4, rh - 4);
-        // Chiseled stone face highlight
-        ctx.fillStyle = 'rgba(255,248,235,0.12)';
-        ctx.fillRect(x + 3, y + 3, rw - 6, 4);
-        const hv = 150 + Math.floor(rand() * 90);
-        hctx.fillStyle = `rgb(${hv},${hv},${hv})`;
-        hctx.fillRect(x + 2, y + 2, rw - 4, rh - 4);
-        x += rw;
-      }
-      y += rh;
-    }
-  }
   const stoneMat = new THREE.MeshStandardMaterial({
-    map: finalizeTex(stC, 2, 3, true),
-    normalMap: heightCanvasToNormalTex(stH, 3.2, 2, 3),
-    normalScale: new THREE.Vector2(1.1, 1.1),
+    map: loadPbrTex('./textures/stone_albedo.jpg', 1, 1, true),
+    normalMap: loadPbrTex('./textures/stone_normal.jpg', 1, 1, false),
+    normalScale: new THREE.Vector2(1.30, 1.30),
     roughness: 0.88,
     envMapIntensity: 0.24,
   });
 
-  // 4. Warm Engineered Oak Hardwood Planks (Albedo + Normal + Roughness)
-  const wdC = makeCanvas(512, 512);
-  const wdH = makeCanvas(512, 512);
-  {
-    const ctx = wdC.getContext('2d');
-    const hctx = wdH.getContext('2d');
-    const rand = seededRand(5150);
-    ctx.fillStyle = '#7b5535';
-    ctx.fillRect(0, 0, 512, 512);
-    hctx.fillStyle = '#c8c8c8';
-    hctx.fillRect(0, 0, 512, 512);
-    const pH = 42;
-    for (let row = 0; row * pH < 512; row++) {
-      const y = row * pH;
-      const joint = Math.floor(rand() * 380) + 60;
-      const tones = ['#845c3a', '#916742', '#765031', '#8a603d', '#996f4a'];
-      ctx.fillStyle = tones[row % tones.length];
-      ctx.fillRect(0, y, joint, pH - 2);
-      ctx.fillStyle = tones[(row + 2) % tones.length];
-      ctx.fillRect(joint, y, 512 - joint, pH - 2);
-      // Plank grain fibers
-      for (let g = 0; g < 38; g++) {
-        ctx.fillStyle = g % 2 ? 'rgba(42,20,8,0.11)' : 'rgba(215,175,125,0.08)';
-        ctx.fillRect(rand() * 440, y + rand() * (pH - 4), 40 + rand() * 90, 1.5);
-      }
-      // Beveled plank seams
-      ctx.fillStyle = '#3c2514';
-      ctx.fillRect(0, y + pH - 2, 512, 2);
-      ctx.fillRect(joint, y, 2, pH);
-      hctx.fillStyle = '#242424';
-      hctx.fillRect(0, y + pH - 2, 512, 2);
-      hctx.fillRect(joint, y, 2, pH);
-    }
-  }
   const woodFloorMat = new THREE.MeshStandardMaterial({
-    map: finalizeTex(wdC, 6, 6, true),
-    normalMap: heightCanvasToNormalTex(wdH, 1.8, 6, 6),
-    normalScale: new THREE.Vector2(0.55, 0.55),
-    roughness: 0.42,
+    map: loadPbrTex('./textures/oak_albedo.jpg', 1, 1, true),
+    normalMap: loadPbrTex('./textures/oak_normal.jpg', 1, 1, false),
+    normalScale: new THREE.Vector2(0.65, 0.65),
+    roughness: 0.40,
     metalness: 0.04,
-    envMapIntensity: 0.42,
+    envMapIntensity: 0.45,
   });
 
-  // 5. Large-Format Ceramic Tile (Kitchen, Baths, Laundry)
-  const tlC = makeCanvas(512, 512);
-  const tlH = makeCanvas(512, 512);
-  {
-    const ctx = tlC.getContext('2d');
-    const hctx = tlH.getContext('2d');
-    const rand = seededRand(777);
-    ctx.fillStyle = '#9c9489';
-    ctx.fillRect(0, 0, 512, 512);
-    hctx.fillStyle = '#282828';
-    hctx.fillRect(0, 0, 512, 512);
-    for (let y = 0; y < 512; y += 128) {
-      for (let x = 0; x < 512; x += 128) {
-        const s = 205 + Math.floor(rand() * 14);
-        ctx.fillStyle = `rgb(${s},${s - 5},${s - 12})`;
-        ctx.fillRect(x + 3, y + 3, 122, 122);
-        // Subtle porcelain veining
-        ctx.strokeStyle = 'rgba(155,145,132,0.18)';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(x + 10, y + 20 + rand() * 80);
-        ctx.bezierCurveTo(x + 40, y + rand() * 120, x + 80, y + rand() * 120, x + 118, y + rand() * 120);
-        ctx.stroke();
-        hctx.fillStyle = '#dadada';
-        hctx.fillRect(x + 3, y + 3, 122, 122);
-      }
-    }
-  }
-  const tileFloorMat = new THREE.MeshStandardMaterial({
-    map: finalizeTex(tlC, 5, 5, true),
-    normalMap: heightCanvasToNormalTex(tlH, 1.5, 5, 5),
-    normalScale: new THREE.Vector2(0.45, 0.45),
-    roughness: 0.34,
-    envMapIntensity: 0.40,
-  });
-
-  // 6. Polished Speckled Granite Countertops
-  const grC = makeCanvas(512, 512);
-  {
-    const ctx = grC.getContext('2d');
-    const rand = seededRand(6161);
-    ctx.fillStyle = '#2f2c29';
-    ctx.fillRect(0, 0, 512, 512);
-    const cols = ['#d8cfc4', '#8f867b', '#1b1917', '#b5a694', '#58524c', '#efe9e0'];
-    for (let i = 0; i < 16000; i++) {
-      ctx.fillStyle = cols[Math.floor(rand() * cols.length)];
-      ctx.fillRect(rand() * 512, rand() * 512, 1 + rand() * 3.5, 1 + rand() * 3.5);
-    }
-  }
   const graniteMat = new THREE.MeshStandardMaterial({
-    map: finalizeTex(grC, 2, 2, true),
-    roughness: 0.16,
-    metalness: 0.14,
-    envMapIntensity: 0.78,
+    map: loadPbrTex('./textures/granite_albedo.jpg', 1, 1, true),
+    normalMap: loadPbrTex('./textures/granite_normal.jpg', 1, 1, false),
+    normalScale: new THREE.Vector2(0.28, 0.28),
+    roughness: 0.14,
+    metalness: 0.16,
+    envMapIntensity: 0.88,
   });
 
-  // 7. Travertine Patio Pavers (Screened Lanai & Backyard Patio)
-  const pvC = makeCanvas(512, 512);
-  const pvH = makeCanvas(512, 512);
-  {
-    const ctx = pvC.getContext('2d');
-    const hctx = pvH.getContext('2d');
-    const rand = seededRand(3003);
-    ctx.fillStyle = '#6c6256';
-    ctx.fillRect(0, 0, 512, 512);
-    hctx.fillStyle = '#202020';
-    hctx.fillRect(0, 0, 512, 512);
-    for (let y = 0; y < 512; y += 64) {
-      const off = ((y / 64) % 2) * 32;
-      for (let x = -64; x < 576; x += 64) {
-        const s = 172 + Math.floor(rand() * 28);
-        ctx.fillStyle = `rgb(${s},${s - 10},${s - 22})`;
-        ctx.fillRect(x + off + 2, y + 2, 60, 60);
-        hctx.fillStyle = '#d4d4d4';
-        hctx.fillRect(x + off + 2, y + 2, 60, 60);
-      }
-    }
-  }
   const paverMat = new THREE.MeshStandardMaterial({
-    map: finalizeTex(pvC, 6, 4, true),
-    normalMap: heightCanvasToNormalTex(pvH, 2.2, 6, 4),
-    normalScale: new THREE.Vector2(0.8, 0.8),
-    roughness: 0.76,
-    envMapIntensity: 0.25,
+    map: loadPbrTex('./textures/travertine_albedo.jpg', 1, 1, true),
+    normalMap: loadPbrTex('./textures/travertine_normal.jpg', 1, 1, false),
+    normalScale: new THREE.Vector2(1.0, 1.0),
+    roughness: 0.72,
+    envMapIntensity: 0.28,
   });
 
-  // 8. Brushed Concrete Driveway & Expansion Joints
-  const cnC = makeCanvas(512, 512);
-  const cnH = makeCanvas(512, 512);
-  {
-    const ctx = cnC.getContext('2d');
-    const hctx = cnH.getContext('2d');
-    const rand = seededRand(2211);
-    ctx.fillStyle = '#beb9ae';
-    ctx.fillRect(0, 0, 512, 512);
-    hctx.fillStyle = '#a0a0a0';
-    hctx.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 12000; i++) {
-      const v = 170 + Math.floor(rand() * 34);
-      ctx.fillStyle = `rgb(${v},${v - 2},${v - 6})`;
-      ctx.fillRect(rand() * 512, rand() * 512, 2, 2);
-    }
-    ctx.fillStyle = 'rgba(72,68,62,0.55)';
-    ctx.fillRect(0, 254, 512, 4);
-    ctx.fillRect(254, 0, 4, 512);
-    hctx.fillStyle = '#202020';
-    hctx.fillRect(0, 254, 512, 4);
-    hctx.fillRect(254, 0, 4, 512);
-  }
-  const concreteMat = new THREE.MeshStandardMaterial({
-    map: finalizeTex(cnC, 5, 5, true),
-    normalMap: heightCanvasToNormalTex(cnH, 1.5, 5, 5),
-    normalScale: new THREE.Vector2(0.5, 0.5),
-    roughness: 0.86,
-    envMapIntensity: 0.22,
-  });
-
-  // 9. Rich St. Augustine Florida Lawn (mowed stripes + natural blade variation)
-  const lwC = makeCanvas(512, 512);
-  const lwH = makeCanvas(512, 512);
-  {
-    const ctx = lwC.getContext('2d');
-    const hctx = lwH.getContext('2d');
-    const rand = seededRand(8080);
-    ctx.fillStyle = '#2e5222';
-    ctx.fillRect(0, 0, 512, 512);
-    // Subtle lawnmower stripes
-    for (let x = 0; x < 512; x += 64) {
-      ctx.fillStyle = (x / 64) % 2 ? 'rgba(78,124,48,0.16)' : 'rgba(20,42,14,0.12)';
-      ctx.fillRect(x, 0, 64, 512);
-    }
-    hctx.fillStyle = '#808080';
-    hctx.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 24000; i++) {
-      const g = 62 + Math.floor(rand() * 56);
-      ctx.fillStyle = `rgb(${Math.round(g * 0.54)},${g},${Math.round(g * 0.36)})`;
-      const x = rand() * 512, y = rand() * 512;
-      ctx.fillRect(x, y, 2, 4);
-      const hv = 80 + Math.floor(rand() * 110);
-      hctx.fillStyle = `rgb(${hv},${hv},${hv})`;
-      hctx.fillRect(x, y, 2, 3);
-    }
-  }
   const lawnMat = new THREE.MeshStandardMaterial({
-    map: finalizeTex(lwC, 18, 18, true),
-    normalMap: heightCanvasToNormalTex(lwH, 1.2, 18, 18),
-    normalScale: new THREE.Vector2(0.45, 0.45),
+    map: loadPbrTex('./textures/lawn_albedo.jpg', 34, 34, true),
+    normalMap: loadPbrTex('./textures/lawn_normal.jpg', 34, 34, false),
+    normalScale: new THREE.Vector2(0.75, 0.75),
     roughness: 0.94,
     envMapIntensity: 0.16,
   });
 
-  // 10. Stamford Cir Cul-de-Sac Asphalt (with normal grain)
-  const asC = makeCanvas(512, 512);
-  const asH = makeCanvas(512, 512);
-  {
-    const ctx = asC.getContext('2d');
-    const hctx = asH.getContext('2d');
-    const rand = seededRand(9090);
-    ctx.fillStyle = '#2a2e36';
-    ctx.fillRect(0, 0, 512, 512);
-    hctx.fillStyle = '#808080';
-    hctx.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 18000; i++) {
-      const v = 32 + Math.floor(rand() * 34);
-      ctx.fillStyle = `rgb(${v},${v + 2},${v + 5})`;
-      const x = rand() * 512, y = rand() * 512;
-      ctx.fillRect(x, y, 2, 2);
-      const hv = 75 + Math.floor(rand() * 110);
-      hctx.fillStyle = `rgb(${hv},${hv},${hv})`;
-      hctx.fillRect(x, y, 2, 2);
-    }
-  }
   const asphaltMat = new THREE.MeshStandardMaterial({
-    map: finalizeTex(asC, 12, 8, true),
-    normalMap: heightCanvasToNormalTex(asH, 1.4, 12, 8),
-    normalScale: new THREE.Vector2(0.6, 0.6),
-    roughness: 0.74,
-    envMapIntensity: 0.35,
+    map: loadPbrTex('./textures/asphalt_albedo.jpg', 16, 10, true),
+    normalMap: loadPbrTex('./textures/asphalt_normal.jpg', 16, 10, false),
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    roughness: 0.76,
+    envMapIntensity: 0.34,
   });
 
-  // 11. Composite Balcony Decking (rich cedar/espresso boards + normal)
-  const dkC = makeCanvas(512, 512);
-  const dkH = makeCanvas(512, 512);
-  {
-    const ctx = dkC.getContext('2d');
-    const hctx = dkH.getContext('2d');
-    const rand = seededRand(4040);
-    ctx.fillStyle = '#5e4634';
-    ctx.fillRect(0, 0, 512, 512);
-    hctx.fillStyle = '#c8c8c8';
-    hctx.fillRect(0, 0, 512, 512);
-    for (let y = 0; y < 512; y += 32) {
-      ctx.fillStyle = (y / 32) % 2 ? '#594231' : '#674d3a';
-      ctx.fillRect(0, y, 512, 28);
-      for (let g = 0; g < 22; g++) {
-        ctx.fillStyle = 'rgba(28,16,8,0.14)';
-        ctx.fillRect(rand() * 440, y + rand() * 26, 65, 1.5);
-      }
-      ctx.fillStyle = '#251a12';
-      ctx.fillRect(0, y + 28, 512, 4);
-      hctx.fillStyle = '#181818';
-      hctx.fillRect(0, y + 28, 512, 4);
-    }
-  }
+  // Ground/driveway concrete using travertine/stucco micro-grain tinted cool concrete
+  const concreteMat = new THREE.MeshStandardMaterial({
+    map: loadPbrTex('./textures/stucco_albedo.jpg', 1, 1, true),
+    normalMap: loadPbrTex('./textures/stucco_normal.jpg', 1, 1, false),
+    normalScale: new THREE.Vector2(0.45, 0.45),
+    color: 0xc8c8c5,
+    roughness: 0.86,
+    envMapIntensity: 0.24,
+  });
+
+  const drivewayMat = new THREE.MeshStandardMaterial({
+    map: loadPbrTex('./textures/stucco_albedo.jpg', 6, 6, true),
+    normalMap: loadPbrTex('./textures/stucco_normal.jpg', 6, 6, false),
+    normalScale: new THREE.Vector2(0.45, 0.45),
+    color: 0xc8c8c4,
+    roughness: 0.86,
+    envMapIntensity: 0.24,
+  });
+
+  // Ceramic kitchen/bath tile using subtle warm travertine polished glaze
+  const tileFloorMat = new THREE.MeshStandardMaterial({
+    map: loadPbrTex('./textures/travertine_albedo.jpg', 1, 1, true),
+    normalMap: loadPbrTex('./textures/travertine_normal.jpg', 1, 1, false),
+    normalScale: new THREE.Vector2(0.4, 0.4),
+    color: 0xebe6de,
+    roughness: 0.32,
+    envMapIntensity: 0.46,
+  });
+
+  // Composite Espresso Decking (oak plank texture stained warm espresso)
   const deckWoodMat = new THREE.MeshStandardMaterial({
-    map: finalizeTex(dkC, 5, 4, true),
-    normalMap: heightCanvasToNormalTex(dkH, 2.2, 5, 4),
-    normalScale: new THREE.Vector2(0.75, 0.75),
-    roughness: 0.68,
-    envMapIntensity: 0.28,
+    map: loadPbrTex('./textures/oak_albedo.jpg', 1, 1, true),
+    normalMap: loadPbrTex('./textures/oak_normal.jpg', 1, 1, false),
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    color: 0x7b5c44,
+    roughness: 0.66,
+    envMapIntensity: 0.30,
   });
 
-  // 12. Plush Bedroom Carpet + Woven Living Rug
-  const cpC = makeCanvas(256, 256);
-  {
-    const ctx = cpC.getContext('2d');
-    const rand = seededRand(1212);
-    ctx.fillStyle = '#bfb4a7';
-    ctx.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 8000; i++) {
-      const v = 172 + Math.floor(rand() * 28);
-      ctx.fillStyle = `rgb(${v},${v - 7},${v - 14})`;
-      ctx.fillRect(rand() * 256, rand() * 256, 2, 2);
-    }
-  }
+  const fenceMat = new THREE.MeshStandardMaterial({
+    map: loadPbrTex('./textures/oak_albedo.jpg', 3, 2, true),
+    normalMap: loadPbrTex('./textures/oak_normal.jpg', 3, 2, false),
+    color: 0x8f7458,
+    roughness: 0.90,
+    envMapIntensity: 0.18,
+  });
+
+  // Plush Carpet + Patterned Rug + Subway Backsplash + Mulch
   const carpetMat = new THREE.MeshStandardMaterial({
-    map: finalizeTex(cpC, 4, 4, true),
+    map: loadPbrTex('./textures/stucco_albedo.jpg', 2, 2, true),
+    color: 0xcbc2b6,
     roughness: 0.96,
     envMapIntensity: 0.16,
   });
@@ -642,12 +280,12 @@ export function createHouseMaterials() {
   const rugC = makeCanvas(256, 256);
   {
     const ctx = rugC.getContext('2d');
-    ctx.fillStyle = '#2b3444';
+    ctx.fillStyle = '#263040';
     ctx.fillRect(0, 0, 256, 256);
     ctx.strokeStyle = '#c8b89a';
     ctx.lineWidth = 8;
     ctx.strokeRect(14, 14, 228, 228);
-    ctx.strokeStyle = 'rgba(200,184,154,0.35)';
+    ctx.strokeStyle = 'rgba(200,184,154,0.34)';
     ctx.lineWidth = 3;
     for (let y = 36; y < 224; y += 24) {
       for (let x = 36; x < 224; x += 24) {
@@ -657,86 +295,59 @@ export function createHouseMaterials() {
       }
     }
   }
-  const rugMat = new THREE.MeshStandardMaterial({
-    map: finalizeTex(rugC, 1, 1, true),
-    roughness: 0.94,
-    envMapIntensity: 0.18,
-  });
+  const rugMat = new THREE.MeshStandardMaterial({map: finalizeTex(rugC, 1, 1, true), roughness: 0.94, envMapIntensity: 0.18});
 
-  // 13. Kitchen Subway Tile Backsplash
   const subC = makeCanvas(256, 256);
-  const subH = makeCanvas(256, 256);
   {
     const ctx = subC.getContext('2d');
-    const hctx = subH.getContext('2d');
-    ctx.fillStyle = '#b9b4ac';
+    ctx.fillStyle = '#b4afa7';
     ctx.fillRect(0, 0, 256, 256);
-    hctx.fillStyle = '#303030';
-    hctx.fillRect(0, 0, 256, 256);
     for (let y = 0; y < 256; y += 32) {
       const off = ((y / 32) % 2) * 32;
       for (let x = -32; x < 288; x += 64) {
-        ctx.fillStyle = '#f0ece5';
+        ctx.fillStyle = '#f2eee7';
         ctx.fillRect(x + off + 2, y + 2, 60, 28);
-        hctx.fillStyle = '#e0e0e0';
-        hctx.fillRect(x + off + 2, y + 2, 60, 28);
       }
     }
   }
-  const subwayMat = new THREE.MeshStandardMaterial({
-    map: finalizeTex(subC, 4, 2, true),
-    normalMap: heightCanvasToNormalTex(subH, 1.6, 4, 2),
-    roughness: 0.25,
-    envMapIntensity: 0.45,
-  });
+  const subwayMat = new THREE.MeshStandardMaterial({map: finalizeTex(subC, 4, 2, true), roughness: 0.24, envMapIntensity: 0.48});
 
-  // 14. Rich Mulch Bed Soil
-  const mulchC = makeCanvas(256, 256);
-  {
-    const ctx = mulchC.getContext('2d');
-    const rand = seededRand(5656);
-    ctx.fillStyle = '#332014';
-    ctx.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 4500; i++) {
-      const v = 35 + Math.floor(rand() * 34);
-      ctx.fillStyle = `rgb(${v + 18},${v + 4},${v - 8})`;
-      ctx.fillRect(rand() * 256, rand() * 256, 2 + rand() * 5, 2);
-    }
-  }
   const mulchMat = new THREE.MeshStandardMaterial({
-    map: finalizeTex(mulchC, 4, 2, true),
+    map: loadPbrTex('./textures/asphalt_albedo.jpg', 3, 2, true),
+    normalMap: loadPbrTex('./textures/asphalt_normal.jpg', 3, 2, false),
+    color: 0x4f321c,
     roughness: 0.95,
     envMapIntensity: 0.14,
   });
 
-  // Shared Solid Architectural Materials
-  const interiorWallMat = new THREE.MeshStandardMaterial({color: 0xddd6ca, roughness: 0.88, envMapIntensity: 0.20});
-  const trimMat = new THREE.MeshStandardMaterial({color: 0xede9e1, roughness: 0.56, envMapIntensity: 0.28});
-  const shutterMat = new THREE.MeshStandardMaterial({color: 0x252b34, roughness: 0.64, envMapIntensity: 0.30});
-  const darkMetalMat = new THREE.MeshStandardMaterial({color: 0x1f242c, roughness: 0.36, metalness: 0.78, envMapIntensity: 0.65});
-  const brassMat = new THREE.MeshStandardMaterial({color: 0xd4ad52, roughness: 0.28, metalness: 0.88, envMapIntensity: 0.90});
-  const garageFloorMat = new THREE.MeshStandardMaterial({color: 0x626870, roughness: 0.64, envMapIntensity: 0.24});
+  // Solid & Architectural Finish Materials
+  const interiorWallMat = new THREE.MeshStandardMaterial({color: 0xded7cb, roughness: 0.88, envMapIntensity: 0.20});
+  const cinemaWallMat = new THREE.MeshStandardMaterial({color: 0x1d222e, roughness: 0.92, envMapIntensity: 0.18});
+  const trimMat = new THREE.MeshStandardMaterial({color: 0xf0ece4, roughness: 0.54, envMapIntensity: 0.28});
+  const shutterMat = new THREE.MeshStandardMaterial({color: 0x242a34, roughness: 0.62, envMapIntensity: 0.30});
+  const darkMetalMat = new THREE.MeshStandardMaterial({color: 0x1e232b, roughness: 0.34, metalness: 0.80, envMapIntensity: 0.72});
+  const brassMat = new THREE.MeshStandardMaterial({color: 0xd8b154, roughness: 0.26, metalness: 0.90, envMapIntensity: 0.95});
+  const garageFloorMat = new THREE.MeshStandardMaterial({color: 0x626870, roughness: 0.62, envMapIntensity: 0.26});
+  const garageDoorMat = new THREE.MeshStandardMaterial({color: 0xdcd5c8, roughness: 0.64, envMapIntensity: 0.26});
   const glassMat = new THREE.MeshStandardMaterial({
-    color: 0x182b3e, transparent: true, opacity: 0.78, roughness: 0.06, metalness: 0.72, envMapIntensity: 1.1,
+    color: 0x16283b, transparent: true, opacity: 0.82, roughness: 0.05, metalness: 0.78, envMapIntensity: 1.25,
   });
   const clearGlassMat = new THREE.MeshStandardMaterial({
-    color: 0x8cc2e0, transparent: true, opacity: 0.32, roughness: 0.05, metalness: 0.25, envMapIntensity: 0.9,
+    color: 0x90c6e4, transparent: true, opacity: 0.30, roughness: 0.05, metalness: 0.28, envMapIntensity: 0.95,
   });
   const screenMeshMat = new THREE.MeshStandardMaterial({
-    color: 0x15181e, transparent: true, opacity: 0.14, roughness: 0.9, side: THREE.DoubleSide,
+    color: 0x15181e, transparent: true, opacity: 0.13, roughness: 0.9, side: THREE.DoubleSide,
   });
-  const cabinetMat = new THREE.MeshStandardMaterial({color: 0xeae5dc, roughness: 0.44, envMapIntensity: 0.28});
-  const islandBaseMat = new THREE.MeshStandardMaterial({color: 0x243347, roughness: 0.48, envMapIntensity: 0.32});
-  const steelMat = new THREE.MeshStandardMaterial({color: 0xc4cdd6, roughness: 0.22, metalness: 0.86, envMapIntensity: 0.88});
-  const mahoganyMat = new THREE.MeshStandardMaterial({color: 0x4b2818, roughness: 0.42, envMapIntensity: 0.38});
-  const fenceMat = new THREE.MeshStandardMaterial({
-    map: finalizeTex(dkC, 3, 2, true),
-    color: 0x9c8266,
-    roughness: 0.90,
-    envMapIntensity: 0.18,
+  const cabinetMat = new THREE.MeshStandardMaterial({color: 0xede8df, roughness: 0.42, envMapIntensity: 0.30});
+  const islandBaseMat = new THREE.MeshStandardMaterial({color: 0x233246, roughness: 0.46, envMapIntensity: 0.34});
+  const steelMat = new THREE.MeshStandardMaterial({color: 0xc6cfd8, roughness: 0.20, metalness: 0.88, envMapIntensity: 0.92});
+  const mahoganyMat = new THREE.MeshStandardMaterial({
+    map: loadPbrTex('./textures/oak_albedo.jpg', 1, 1, true),
+    color: 0x5c3420,
+    roughness: 0.40,
+    envMapIntensity: 0.42,
   });
 
-  // Alpha Leaf Card & Spanish Moss Materials for Photorealistic Florida Live Oaks!
   const oakLeafMat = new THREE.MeshStandardMaterial({
     map: makeOakLeafClusterTex(),
     alphaTest: 0.38,
@@ -744,21 +355,44 @@ export function createHouseMaterials() {
     roughness: 0.78,
     envMapIntensity: 0.26,
   });
-  const mossMat = new THREE.MeshStandardMaterial({
-    map: makeSpanishMossTex(),
-    transparent: true,
-    alphaTest: 0.25,
-    side: THREE.DoubleSide,
-    roughness: 0.95,
-    envMapIntensity: 0.15,
-  });
+
+  // Material slot lookup map matching Blender's material names in tools/build-house-blender.py!
+  const byBlenderName = {
+    stucco: stuccoMat,
+    shingle: shingleMat,
+    stone: stoneMat,
+    oak: woodFloorMat,
+    granite: graniteMat,
+    travertine: paverMat,
+    concrete: concreteMat,
+    tile: tileFloorMat,
+    deck: deckWoodMat,
+    carpet: carpetMat,
+    interior_wall: interiorWallMat,
+    cinema_wall: cinemaWallMat,
+    trim: trimMat,
+    shutter: shutterMat,
+    dark_metal: darkMetalMat,
+    brass: brassMat,
+    garage_floor: garageFloorMat,
+    garage_door: garageDoorMat,
+    window_glass: glassMat,
+    clear_glass: clearGlassMat,
+    cabinet: cabinetMat,
+    navy_cabinet: islandBaseMat,
+    mahogany: mahoganyMat,
+  };
+
+  const skySunsetTex = loadPbrTex('./textures/sky_fl_sunset.jpg', 1, 1, true);
+  skySunsetTex.wrapS = THREE.RepeatWrapping;
+  skySunsetTex.wrapT = THREE.ClampToEdgeWrapping;
 
   return {
     stuccoMat, shingleMat, stoneMat, woodFloorMat, tileFloorMat, graniteMat,
-    paverMat, concreteMat, lawnMat, asphaltMat, deckWoodMat, carpetMat, rugMat,
-    subwayMat, mulchMat, interiorWallMat, trimMat, shutterMat, darkMetalMat,
-    brassMat, garageFloorMat, glassMat, clearGlassMat, screenMeshMat,
-    cabinetMat, islandBaseMat, steelMat, mahoganyMat, fenceMat,
-    oakLeafMat, mossMat,
+    paverMat, concreteMat, drivewayMat, lawnMat, asphaltMat, deckWoodMat, carpetMat, rugMat,
+    subwayMat, mulchMat, interiorWallMat, cinemaWallMat, trimMat, shutterMat, darkMetalMat,
+    brassMat, garageFloorMat, garageDoorMat, glassMat, clearGlassMat, screenMeshMat,
+    cabinetMat, islandBaseMat, steelMat, mahoganyMat, fenceMat, oakLeafMat,
+    byBlenderName, skySunsetTex,
   };
 }
