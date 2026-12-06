@@ -4,6 +4,8 @@ import {SpatialPinDebugger} from './pin-debugger.mjs';
 import {createSkinSystem} from './skin-shader.mjs';
 import {createAudioEngine} from './audio-engine.mjs';
 import {createBeerPongGame} from './beer-pong.mjs';
+import {createDjMixer} from './dj-mixer.mjs';
+import {createMinimap} from './minimap.mjs';
 import {NIGHT_SLOTS, INITIAL_MESSAGES, reactionMessagesForAction, evaluateNightEnding} from './group-chat.mjs';
 
 const qs = new URLSearchParams(location.search);
@@ -602,12 +604,18 @@ canvas.addEventListener('pointermove', e => {
 canvas.addEventListener('pointerup', e => {
   if (e.pointerId === lookTouchId) {
     if (performance.now() - pointerDownAt < 220) {
-      // Quick tap directly on Grizzly pets him!
       const rect = canvas.getBoundingClientRect();
       const ndc = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
       raycaster.setFromCamera(ndc, camera);
       if (raycaster.intersectObject(grizzly.group, true).length) {
         sendEvent({actionType: 'pet_grizzly', targetId: 'grizzly'});
+      } else {
+        for (const actor of castActors.values()) {
+          if (raycaster.intersectObject(actor.group, true).length) {
+            interactWithCast(actor.id);
+            break;
+          }
+        }
       }
     }
     lookTouchId = null;
@@ -828,6 +836,195 @@ function closePong() {
 }
 document.getElementById('pongClose')?.addEventListener('click', closePong);
 
+// --- Playable Living Room Neon DJ Deck Mini-Game ---
+const DJ_BEST_KEY = 'knight_house_dj_best_v1';
+let djBestCombo = Number(localStorage.getItem(DJ_BEST_KEY) || '0') || 0;
+const djModal = document.getElementById('djModal');
+const djMixer = createDjMixer({
+  canvas: document.getElementById('djCanvas'),
+  hypeEl: document.getElementById('djHype'),
+  statusEl: document.getElementById('djStatus'),
+  bassSlider: document.getElementById('djBass'),
+  trackBtns: document.querySelectorAll('.dj-track-btn'),
+  fxBtns: document.querySelectorAll('.dj-pad'),
+  audio,
+  onPulse({combo}) {
+    world.pulseDjLights?.(combo);
+  },
+  async onSetComplete({hype, bestCombo, trackName, kelseyTriggered}) {
+    djBestCombo = Math.max(djBestCombo, bestCombo);
+    try { localStorage.setItem(DJ_BEST_KEY, String(djBestCombo)); } catch {}
+    completedScenesSet.add('scene_dj_booth');
+    try { localStorage.setItem(SCENES_DONE_KEY, JSON.stringify([...completedScenesSet])); } catch {}
+    closeDj();
+    if (kelseyTriggered) {
+      await sendEvent({actionType: 'crank_bass', targetId: 'kelsey'});
+    } else {
+      gameState.meters.partyEnergy = Math.min(100, (gameState.meters.partyEnergy || 42) + Math.round(hype * 0.25));
+      try { localStorage.setItem(STATE_KEY, JSON.stringify(gameState)); } catch {}
+      pushChatMessages([
+        {sender: 'Roddy (Bed 4)', color: '#a98bff', text: `BRO ${trackName} had the whole living room jumping! ${bestCombo}x drop combo 🔥🎧`},
+      ]);
+    }
+    showToast(
+      kelseyTriggered ? 'BASS TOO LOUD — KELSEY ALERT!' : `DJ SET LOCKED (${hype}% HYPE!)`,
+      kelseyTriggered
+        ? `You peaked ${trackName} with the sub shaking the 2F Master floor!`
+        : `${trackName} lit up the Living Room (Best Combo ${djBestCombo}x).`,
+      `Living Room DJ Booth · Best ${djBestCombo}x`,
+      kelseyTriggered ? 'HOA WARNING' : 'DJ LEGEND',
+    );
+    updateMetersUI();
+  },
+});
+
+function openDj() {
+  closeDrawer();
+  closeSceneCard();
+  closePong();
+  const a = SCENE_ANCHORS.scene_dj_booth;
+  player.droneMode = false;
+  world.setCutaway(0);
+  syncCutawayBtn(0);
+  setLighting('11PM_Rager_Night');
+  player.pos.set(a.cam[0], a.cam[1], a.cam[2]);
+  const dir = new THREE.Vector3(a.look[0] - a.cam[0], a.look[1] - a.cam[1], a.look[2] - a.cam[2]).normalize();
+  player.yaw = Math.atan2(-dir.x, -dir.z);
+  player.pitch = Math.asin(Math.max(-0.9, Math.min(0.85, dir.y)));
+  syncCamera();
+  if (manualMode) renderer.render(scene, camera);
+  djModal?.classList.add('open');
+  djMixer.start();
+}
+
+function closeDj() {
+  djMixer.stop();
+  djModal?.classList.remove('open');
+}
+document.getElementById('djClose')?.addEventListener('click', closeDj);
+
+// --- Live 3D Screen-Projected Cast Speech Bubbles & Direct Tap-to-Talk ---
+const speechLayer = document.getElementById('speechLayer');
+const bubbleEls = new Map();
+
+const CAST_QUIPS = {
+  crew_guy3: () => gameState.meters.partyEnergy > 65 ? 'Run it back—garage table is MINE!' : 'Who wants smoke on 3-Car Garage Pong?',
+  crew_guy6: () => 'Watch the bounce shot—counts for TWO cups!',
+  crew_guy5: () => gameState.lightingPreset === '11PM_Rager_Night' ? 'SUBS AT MAX—HANDS UP!! 🎧' : 'Tap the DJ Deck when you want the bass dropped!',
+  crew_girl2: () => gameState.crossGroupPresent ? 'Both UCF crews finally in one house!' : 'Check the kitchen island—Melanie just texted!',
+  crew_guy4: () => 'SR-528 to Cocoa Beach sunrise after midnight?',
+  sister_a: () => gameState.meters.houseHeat > 50 ? 'Whoa—Kelsey is gonna pull the breaker!' : 'Sister alliance always got your back 💛',
+  sister_b: () => 'Love the Edison string lights out on the lanai!',
+  crew_guy1: () => 'Keep cars off Kelsey\'s St. Augustine grass!',
+  crew_guy2: () => 'Backyard firepit vibes are undefeated tonight.',
+  crew_girl1: () => 'Is Grizzly stealing snacks from the kitchen again?',
+  julia: () => 'Best Friday night at 14431 Stamford Cir all semester!',
+};
+
+function interactWithCast(actorId) {
+  const actor = castActors.get(actorId);
+  if (!actor) return;
+  audio.sfxChoice();
+  const sc = fridayScenes.find(s => (s.actorIds || []).includes(actorId));
+  if (sc) {
+    openScene(sc.id, false);
+    return;
+  }
+  const line = (CAST_QUIPS[actorId] || (() => 'Having a blast at Knight House!'))();
+  showToast(actor.label, `"${line}"`, actor.sub, 'CAST CHAT');
+}
+
+const _projVec = new THREE.Vector3();
+function updateSpeechBubbles() {
+  if (!speechLayer) return;
+  const blocked = player.droneMode || drawerOpen || activeSceneId || pongModal?.classList.contains('open') || djModal?.classList.contains('open') || endingModal?.classList.contains('open');
+  if (blocked) {
+    for (const el of bubbleEls.values()) el.style.display = 'none';
+    return;
+  }
+  const W = window.innerWidth;
+  const H = window.innerHeight;
+  const candidates = [];
+  for (const actor of castActors.values()) {
+    if (!actor.loaded) continue;
+    const dist = player.pos.distanceTo(actor.group.position);
+    if (dist > 6.2 || Math.abs(player.pos.y - (actor.group.position.y + 1.5)) > 2.2) continue;
+    _projVec.set(actor.group.position.x, actor.group.position.y + (actor.height || 1.72) + 0.22, actor.group.position.z);
+    _projVec.project(camera);
+    if (_projVec.z >= 1 || _projVec.z < -1) continue;
+    const sx = (_projVec.x * 0.5 + 0.5) * W;
+    const sy = (-_projVec.y * 0.5 + 0.5) * H;
+    if (sx < 40 || sx > W - 40 || sy < 115 || sy > H - 115) continue;
+    candidates.push({id: actor.id, name: actor.label.split(' (')[0], text: (CAST_QUIPS[actor.id] || (() => 'Go Knights!'))(), sx, sy, dist, isDog: false});
+  }
+  if (grizzly.loaded) {
+    const gDist = player.pos.distanceTo(grizzly.group.position);
+    if (gDist <= 7.5) {
+      _projVec.set(grizzly.group.position.x, grizzly.group.position.y + 0.96, grizzly.group.position.z);
+      _projVec.project(camera);
+      if (_projVec.z < 1 && _projVec.z >= -1) {
+        const sx = (_projVec.x * 0.5 + 0.5) * W;
+        const sy = (-_projVec.y * 0.5 + 0.5) * H;
+        if (sx >= 40 && sx <= W - 40 && sy >= 115 && sy <= H - 115) {
+          candidates.push({id: 'grizzly', name: 'Grizzly 🐾', text: grizzly.zoomieTimer > 0 ? 'ZOOMIES!! *woof!*' : '*happy tail wag*', sx, sy, dist: gDist, isDog: true});
+        }
+      }
+    }
+  }
+  candidates.sort((a, b) => a.dist - b.dist);
+  const shownIds = new Set();
+  for (const c of candidates.slice(0, 2)) {
+    shownIds.add(c.id);
+    let el = bubbleEls.get(c.id);
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'speech-bubble' + (c.isDog ? ' dog' : '');
+      el.onclick = () => (c.isDog ? sendEvent({actionType: 'pet_grizzly', targetId: 'grizzly'}) : interactWithCast(c.id));
+      speechLayer.appendChild(el);
+      bubbleEls.set(c.id, el);
+    }
+    el.innerHTML = `<b>${escHtml(c.name)}</b>${escHtml(c.text)}`;
+    el.style.left = `${c.sx.toFixed(0)}px`;
+    el.style.top = `${c.sy.toFixed(0)}px`;
+    el.style.display = 'block';
+  }
+  for (const [id, el] of bubbleEls.entries()) {
+    if (!shownIds.has(id)) el.style.display = 'none';
+  }
+}
+
+// --- Interactive 14431 Stamford Cir Tactical Minimap ---
+const minimapWrap = document.getElementById('minimapWrap');
+let minimapVisible = true;
+const minimap = createMinimap({
+  canvas: document.getElementById('minimapCanvas'),
+  onSelectRoom: roomKey => {
+    audio.sfxChoice();
+    jumpToRoom(roomKey);
+  },
+});
+
+function refreshMinimap() {
+  if (!minimapVisible) return;
+  minimap.draw({
+    playerPos: player.pos,
+    playerYaw: player.yaw,
+    castActors,
+    grizzlyPos: grizzly.group.position,
+    sceneAnchors: SCENE_ANCHORS,
+    completedScenes: completedScenesSet,
+  });
+}
+
+function toggleMinimap(force) {
+  minimapVisible = typeof force === 'boolean' ? force : !minimapVisible;
+  minimapWrap?.classList.toggle('hidden', !minimapVisible);
+  const chip = document.getElementById('chipMap');
+  if (chip) chip.classList.toggle('on', minimapVisible);
+  if (minimapVisible) refreshMinimap();
+  return minimapVisible;
+}
+
 // --- Friday Night Ending Recap Modal ---
 const endingModal = document.getElementById('endingModal');
 
@@ -835,6 +1032,7 @@ function openEnding() {
   closeDrawer();
   closeSceneCard();
   closePong();
+  closeDj();
   const res = evaluateNightEnding(gameState, completedScenesSet.size, pongBest);
   const badge = document.getElementById('endingBadge');
   badge.textContent = res.badge;
@@ -845,7 +1043,7 @@ function openEnding() {
   document.getElementById('endingStats').innerHTML = `
     <div class="ending-stat"><b>${m.partyEnergy}</b><span>Party Energy</span></div>
     <div class="ending-stat"><b>${m.kelseyPatience}</b><span>Kelsey Trust</span></div>
-    <div class="ending-stat"><b>${pongBest}/6</b><span>Pong Best</span></div>
+    <div class="ending-stat"><b>${pongBest}/6 · ${djBestCombo}x</b><span>Pong · DJ</span></div>
   `;
   audio.sfxEndingFanfare();
   endingModal?.classList.add('open');
@@ -862,12 +1060,14 @@ document.getElementById('endingReset')?.addEventListener('click', () => {
     localStorage.removeItem(SCENES_DONE_KEY);
     localStorage.removeItem(CHAT_KEY);
     localStorage.removeItem(PONG_BEST_KEY);
+    localStorage.removeItem(DJ_BEST_KEY);
   } catch {}
   gameState = createInitialState(castSeed);
   completedScenesSet.clear();
   chatMessages = INITIAL_MESSAGES.map(m => ({...m}));
   unreadChat = 1;
   pongBest = 0;
+  djBestCombo = 0;
   world.syncClutter([]);
   setLighting('Golden_Hour_PreGame');
   updateMetersUI();
@@ -897,19 +1097,25 @@ function openScene(sceneId, teleport = false) {
   document.getElementById('sceneTitle').textContent = sc.title;
   document.getElementById('scenePrompt').textContent = sc.prompt;
   const choicesEl = document.getElementById('sceneChoices');
-  const pongBonusHtml = sc.id === 'scene_garage_pong'
+  const miniGameBtnHtml = sc.id === 'scene_garage_pong'
     ? `<button class="choice-btn" id="launchLivePongBtn" style="background:rgba(240,194,75,0.22);border-color:var(--gold);">
         🏓 Play Live Touch Beer Pong (Swipe Mini-Game!)
         <small style="color:var(--cyan);">6-Cup Red Solo Pyramid · Bounce Shot = 2 Cups!</small>
       </button>`
-    : '';
-  choicesEl.innerHTML = pongBonusHtml + sc.choices.map((ch, idx) => `
+    : sc.id === 'scene_dj_booth'
+      ? `<button class="choice-btn" id="launchLiveDjBtn" style="background:rgba(56,232,255,0.2);border-color:var(--cyan);">
+          🎧 Launch Live Neon DJ Deck (Touch Turntable!)
+          <small style="color:var(--gold);">4 UCF Tracks · Beat-Drop Ring · Bass HOA Risk!</small>
+        </button>`
+      : '';
+  choicesEl.innerHTML = miniGameBtnHtml + sc.choices.map((ch, idx) => `
     <button class="choice-btn" data-cidx="${idx}">
       ${ch.label}
       <small>${ch.tag}</small>
     </button>
   `).join('');
   choicesEl.querySelector('#launchLivePongBtn')?.addEventListener('click', () => openPong());
+  choicesEl.querySelector('#launchLiveDjBtn')?.addEventListener('click', () => openDj());
   for (const btn of choicesEl.querySelectorAll('.choice-btn[data-cidx]')) {
     btn.onclick = async () => {
       audio.sfxChoice();
@@ -1025,6 +1231,20 @@ audioChip.className = 'chip';
 audioChip.textContent = 'Sound: Off';
 audioChip.onclick = () => toggleAudio();
 lightStrip.appendChild(audioChip);
+
+const djChip = document.createElement('button');
+djChip.id = 'chipDj';
+djChip.className = 'chip cyan';
+djChip.textContent = 'DJ Deck';
+djChip.onclick = () => openDj();
+lightStrip.appendChild(djChip);
+
+const mapChip = document.createElement('button');
+mapChip.id = 'chipMap';
+mapChip.className = 'chip on';
+mapChip.textContent = 'Map';
+mapChip.onclick = () => toggleMinimap();
+lightStrip.appendChild(mapChip);
 
 const cutChip = document.createElement('button');
 cutChip.id = 'chipCutaway';
@@ -1298,6 +1518,7 @@ document.getElementById('btnCast').onclick = () => {
 document.getElementById('btnPin').onclick = () => togglePinMode();
 
 updateMetersUI();
+refreshMinimap();
 
 // --- Main Loop ---
 let prevTime = performance.now();
@@ -1307,6 +1528,8 @@ function stepFrame(dt) {
   elapsed += dt;
   world.updateEnvironment(dt, elapsed, gameState.meters.partyEnergy);
   updateProximityInteract();
+  updateSpeechBubbles();
+  refreshMinimap();
 
   // Player locomotion
   let mx = player.moveX;
@@ -1457,6 +1680,9 @@ window.__kh = {
     player.yaw = Math.atan2(-dir.x, -dir.z);
     player.pitch = Math.asin(Math.max(-0.92, Math.min(0.85, dir.y)));
     syncCamera();
+    camera.updateMatrixWorld(true);
+    updateSpeechBubbles();
+    refreshMinimap();
     renderer.render(scene, camera);
   },
   lookAtGrizzly,
@@ -1489,6 +1715,11 @@ window.__kh = {
   closePong,
   autoSinkPong: () => pongGame.autoSinkDemoShot(),
   stepPongForQa: sec => pongGame.stepForQa(sec),
+  openDj,
+  closeDj,
+  demoDjDrop: () => djMixer.demoPerfectDropForQa(),
+  finishDjSet: () => djMixer.finishSet(),
+  toggleMinimap,
   openEnding,
   closeEnding,
   toggleAudio,

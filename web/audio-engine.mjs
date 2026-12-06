@@ -1,5 +1,44 @@
 // Knight House Procedural WebAudio Engine (Zero external audio assets, instant iPhone Safari unlock).
-// Provides dynamic UCF house-party bass/chords driven by partyEnergy + crisp UI & Beer Pong SFX.
+// Drives dynamic multi-track UCF house-party beats, live DJ Deck FX (airhorn/drop/scratch), and crisp gameplay SFX.
+
+export const DJ_TRACKS = {
+  sunset: {
+    id: 'sunset',
+    name: 'Orlando Sunset House',
+    bpm: 120,
+    bass: [55, 55, 65.4, 73.4, 55, 55, 82.4, 73.4],
+    chords: [[220, 261.6, 329.6], [196, 246.9, 293.7], [174.6, 220, 261.6], [164.8, 196, 246.9]],
+    wave: 'triangle',
+    color: '#f0c24b',
+  },
+  knightro: {
+    id: 'knightro',
+    name: 'Knightro Bass Drop',
+    bpm: 128,
+    bass: [49, 49, 49, 58.3, 65.4, 65.4, 73.4, 58.3],
+    chords: [[196, 233.1, 293.7], [174.6, 220, 261.6], [146.8, 174.6, 220], [164.8, 196, 246.9]],
+    wave: 'sawtooth',
+    color: '#ff3d7f',
+  },
+  alafaya: {
+    id: 'alafaya',
+    name: 'Alafaya Late-Night Trap',
+    bpm: 136,
+    bass: [41.2, 41.2, 49, 41.2, 55, 49, 41.2, 36.7],
+    chords: [[164.8, 196, 246.9], [146.8, 174.6, 220], [130.8, 164.8, 196], [146.8, 174.6, 220]],
+    wave: 'sawtooth',
+    color: '#38e8ff',
+  },
+  cocoa: {
+    id: 'cocoa',
+    name: 'Cocoa Beach Chill',
+    bpm: 108,
+    bass: [65.4, 65.4, 73.4, 82.4, 55, 55, 65.4, 73.4],
+    chords: [[261.6, 329.6, 392.0], [220, 261.6, 329.6], [196, 246.9, 293.7], [174.6, 220, 261.6]],
+    wave: 'sine',
+    color: '#38e59c',
+  },
+};
 
 export function createAudioEngine() {
   let ctx = null;
@@ -7,8 +46,11 @@ export function createAudioEngine() {
   let enabled = false;
   let musicTimer = null;
   let beatStep = 0;
+  let lastBeatAt = performance.now();
   let currentEnergy = 42;
+  let bassLevel = 55;
   let isRager = false;
+  let currentTrack = DJ_TRACKS.sunset;
 
   function ensureCtx() {
     if (ctx) {
@@ -24,8 +66,8 @@ export function createAudioEngine() {
     return ctx;
   }
 
-  function playTone(freq, dur, type = 'sine', gainVal = 0.25, slideTo = null, delay = 0) {
-    if (!enabled) return;
+  function playTone(freq, dur, type = 'sine', gainVal = 0.25, slideTo = null, delay = 0, force = false) {
+    if (!enabled && !force) return;
     const c = ensureCtx();
     if (!c) return;
     const now = c.currentTime + delay;
@@ -43,8 +85,8 @@ export function createAudioEngine() {
     osc.stop(now + dur + 0.02);
   }
 
-  function playNoise(dur, gainVal = 0.14, hpFreq = 2200, delay = 0) {
-    if (!enabled) return;
+  function playNoise(dur, gainVal = 0.14, hpFreq = 2200, delay = 0, force = false) {
+    if (!enabled && !force) return;
     const c = ensureCtx();
     if (!c) return;
     const now = c.currentTime + delay;
@@ -66,50 +108,47 @@ export function createAudioEngine() {
     src.start(now);
   }
 
-  // Subtle ambient tropical-house / UCF party loop (adapts to partyEnergy & 11PM Rager preset)
-  const BASS_SEQ = [55, 55, 65.4, 73.4, 55, 55, 82.4, 73.4]; // A1-C2-D2-E2
-  const CHORD_NOTES = [
-    [220, 261.6, 329.6],
-    [196, 246.9, 293.7],
-    [174.6, 220, 261.6],
-    [164.8, 196, 246.9],
-  ];
-
   function tickBeat() {
     if (!enabled) return;
     const step = beatStep++ % 16;
-    const energy = Math.max(0.25, Math.min(1.0, currentEnergy / 100));
-    const bassBoost = isRager ? 1.35 : 0.72;
+    if (step % 4 === 0) lastBeatAt = performance.now();
+    const energy = Math.max(0.28, Math.min(1.0, currentEnergy / 100));
+    const bassMult = (0.55 + (bassLevel / 100) * 0.95) * (isRager ? 1.25 : 0.85);
 
-    // Kick on 0, 4, 8, 12
-    if (step % 4 === 0) {
-      playTone(135, 0.18, 'sine', 0.34 * energy * bassBoost, 38);
+    // Punchy Kick
+    if (step % 4 === 0 || (currentTrack.id === 'alafaya' && step === 10)) {
+      playTone(142, 0.19, 'sine', 0.34 * energy * bassMult, 36);
     }
-    // Crisp hi-hat on off-beats
-    if (step % 2 === 1 && (isRager || energy > 0.4)) {
-      playNoise(0.045, 0.06 * energy, 6500);
+    // Crisp hi-hat
+    if (step % 2 === 1 && (isRager || energy > 0.38)) {
+      playNoise(0.042, 0.06 * energy, 6800);
     }
-    // Clap on 4 & 12 during high energy
-    if ((step === 4 || step === 12) && (isRager || energy > 0.55)) {
-      playNoise(0.09, 0.11 * energy, 1800);
+    // Clap / snare on 4 & 12
+    if ((step === 4 || step === 12) && (isRager || energy > 0.50 || currentTrack.id !== 'cocoa')) {
+      playNoise(0.095, 0.115 * energy, 1750);
     }
     // Bassline pulse
     if (step % 2 === 0) {
-      const f = BASS_SEQ[(step >> 1) % BASS_SEQ.length];
-      playTone(f, 0.19, isRager ? 'sawtooth' : 'triangle', 0.12 * energy * bassBoost);
+      const f = currentTrack.bass[(step >> 1) % currentTrack.bass.length];
+      playTone(f, 0.18, isRager ? 'sawtooth' : currentTrack.wave, 0.11 * energy * bassMult);
     }
-    // Warm Florida sunset Rhodes-like chord on beat 0 & 8
+    // Warm Florida chords on beat 0 & 8
     if (step === 0 || step === 8) {
-      const chord = CHORD_NOTES[Math.floor((beatStep / 16) % CHORD_NOTES.length)];
+      const chord = currentTrack.chords[Math.floor((beatStep / 16) % currentTrack.chords.length)];
       for (const n of chord) {
-        playTone(n, 0.55, 'sine', 0.045);
+        playTone(n, 0.52, 'sine', 0.046);
       }
     }
   }
 
+  function stepMs() {
+    return Math.round((60 / (currentTrack.bpm || 120) / 4) * 1000);
+  }
+
   function startLoop() {
-    if (musicTimer) return;
-    musicTimer = setInterval(tickBeat, 125); // 120 BPM 16th notes
+    stopLoop();
+    lastBeatAt = performance.now();
+    musicTimer = setInterval(tickBeat, stepMs());
   }
 
   function stopLoop() {
@@ -121,6 +160,30 @@ export function createAudioEngine() {
 
   return {
     isEnabled: () => enabled,
+    getTrack: () => currentTrack,
+    getBassLevel: () => bassLevel,
+    getBeatPhase() {
+      const beatMs = (60 / (currentTrack.bpm || 120)) * 1000;
+      return ((performance.now() - lastBeatAt) % beatMs) / beatMs;
+    },
+    setTrack(trackId) {
+      if (DJ_TRACKS[trackId]) {
+        currentTrack = DJ_TRACKS[trackId];
+        if (enabled) startLoop();
+      }
+      return currentTrack;
+    },
+    setBassLevel(val) {
+      bassLevel = Math.max(0, Math.min(100, Number(val) || 0));
+    },
+    enable() {
+      if (!enabled) {
+        enabled = true;
+        ensureCtx();
+        startLoop();
+      }
+      return enabled;
+    },
     toggle() {
       enabled = !enabled;
       if (enabled) {
@@ -160,6 +223,24 @@ export function createAudioEngine() {
     sfxBark() {
       playTone(320, 0.08, 'sawtooth', 0.18, 520);
       playTone(460, 0.11, 'sawtooth', 0.16, 260, 0.09);
+    },
+    sfxAirhorn() {
+      [440, 554.37, 659.25].forEach(f => playTone(f, 0.42, 'sawtooth', 0.14, f * 1.03, 0, true));
+      [440, 554.37, 659.25].forEach(f => playTone(f, 0.55, 'sawtooth', 0.14, f * 0.98, 0.14, true));
+    },
+    sfxBassDrop() {
+      playTone(185, 0.48, 'sine', 0.42, 32, 0, true);
+      playTone(92, 0.52, 'sawtooth', 0.22, 28, 0.02, true);
+      playNoise(0.22, 0.2, 1200, 0, true);
+    },
+    sfxScratch() {
+      playTone(720, 0.09, 'sawtooth', 0.16, 210, 0, true);
+      playTone(240, 0.11, 'sawtooth', 0.16, 860, 0.09, true);
+    },
+    sfxComboHit(combo = 1) {
+      const base = 440 + Math.min(combo, 6) * 75;
+      playTone(base, 0.12, 'triangle', 0.2, base * 1.25, 0, true);
+      playTone(base * 1.5, 0.16, 'sine', 0.18, null, 0.06, true);
     },
     sfxEndingFanfare() {
       [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {

@@ -688,11 +688,26 @@ export function buildKnightHouseScene(scene, renderer) {
   floor2Group.add(projLens);
   const projBeam = new THREE.Mesh(
     new THREE.ConeGeometry(1.15, 3.35, 16, 1, true),
-    new THREE.MeshBasicMaterial({color: 0x72d8ff, transparent: true, opacity: 0.09, depthWrite: false, side: THREE.DoubleSide}),
+    new THREE.MeshBasicMaterial({color: 0x72d8ff, transparent: true, opacity: 0.11, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending}),
   );
   projBeam.position.set(-2.25, Y2 + 2.24, -3.50);
   projBeam.rotation.x = Math.PI / 2 + 0.34;
   floor2Group.add(projBeam);
+  const projLight = new THREE.PointLight(0x5ec8ff, 0.9, 7.5);
+  projLight.position.set(-2.25, Y2 + 1.8, -4.3);
+  floor2Group.add(projLight);
+
+  // Living Room Sweeping Neon DJ Dancefloor Light Cones (active during 11PM Rager / high partyEnergy!)
+  const djBeamGeo = new THREE.ConeGeometry(1.35, 3.6, 18, 1, true);
+  djBeamGeo.translate(0, -1.8, 0);
+  const djBeamMatL = new THREE.MeshBasicMaterial({color: 0x38e8ff, transparent: true, opacity: 0.0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending});
+  const djBeamMatR = new THREE.MeshBasicMaterial({color: 0xff3d7f, transparent: true, opacity: 0.0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending});
+  const djBeamL = new THREE.Mesh(djBeamGeo, djBeamMatL);
+  djBeamL.position.set(-0.65, 2.95, -4.25);
+  floor1Group.add(djBeamL);
+  const djBeamR = new THREE.Mesh(djBeamGeo, djBeamMatR);
+  djBeamR.position.set(1.35, 2.95, -4.25);
+  floor1Group.add(djBeamR);
 
   const theaterRow = buildTheaterRow(mats);
   theaterRow.position.set(-2.25, Y2 + 0.04, -2.05);
@@ -1040,6 +1055,9 @@ export function buildKnightHouseScene(scene, renderer) {
     bulbMat.emissiveIntensity = 0.35 + p.edisonIntensity * 1.3;
     sconceMat.emissiveIntensity = 0.35 + p.edisonIntensity * 1.4;
     djLight.intensity = p.djIntensity;
+    const beamOp = p.djIntensity > 1.0 ? 0.14 : 0.0;
+    djBeamMatL.opacity = beamOp;
+    djBeamMatR.opacity = beamOp;
     fireLight.intensity = p.fireIntensity;
     flameMesh.visible = p.fireIntensity > 0.3;
     embers.visible = p.fireIntensity > 0.3;
@@ -1058,6 +1076,11 @@ export function buildKnightHouseScene(scene, renderer) {
     roofGroup.visible = cutawayMode === 0;
     floor2Group.visible = cutawayMode < 2;
     return cutawayMode;
+  }
+
+  let djFlashBoost = 0;
+  function pulseDjLights(combo = 1) {
+    djFlashBoost = Math.min(1.0, 0.55 + combo * 0.15);
   }
 
   function updateEnvironment(dt, elapsed, partyEnergy = 40) {
@@ -1084,10 +1107,26 @@ export function buildKnightHouseScene(scene, renderer) {
       }
       emberGeo.attributes.position.needsUpdate = true;
     }
+    // Cinema screen subtle bounce flicker
+    projLight.intensity = 0.78 + Math.sin(elapsed * 5.2) * 0.14 + Math.cos(elapsed * 9.7) * 0.08;
+
+    // Sweeping Neon DJ Dancefloor Cones & Party Beat Light
+    if (djFlashBoost > 0) djFlashBoost = Math.max(0, djFlashBoost - dt * 1.6);
     const djBase = LIGHTING_PRESETS[currentPresetKey].djIntensity;
-    const pulse = 0.75 + Math.sin(elapsed * (4.5 + partyEnergy * 0.06)) * 0.35;
+    const pulse = 0.75 + Math.sin(elapsed * (4.5 + partyEnergy * 0.06)) * 0.35 + djFlashBoost * 0.7;
     djLight.intensity = djBase * pulse * (0.6 + partyEnergy / 80);
     djLight.color.setHSL((elapsed * 0.12) % 1, 0.92, 0.56);
+
+    const activeBeams = currentPresetKey === '11PM_Rager_Night' || partyEnergy >= 72 || djFlashBoost > 0.05;
+    const beamTargetOp = activeBeams ? Math.min(0.14, 0.065 + (partyEnergy / 100) * 0.04 + djFlashBoost * 0.06) : 0.0;
+    djBeamMatL.opacity = beamTargetOp;
+    djBeamMatR.opacity = beamTargetOp;
+    if (activeBeams) {
+      djBeamL.rotation.z = Math.sin(elapsed * 1.9) * 0.48 + 0.18;
+      djBeamL.rotation.x = Math.cos(elapsed * 1.4) * 0.28 + 0.16;
+      djBeamR.rotation.z = -Math.sin(elapsed * 2.1 + 1.2) * 0.48 - 0.18;
+      djBeamR.rotation.x = Math.sin(elapsed * 1.5) * 0.28 + 0.16;
+    }
   }
 
   return {
@@ -1100,6 +1139,7 @@ export function buildKnightHouseScene(scene, renderer) {
     syncClutter,
     addPinMarker,
     updateEnvironment,
+    pulseDjLights,
     setCutaway,
     getCutaway: () => cutawayMode,
     isReady: () => houseReady,

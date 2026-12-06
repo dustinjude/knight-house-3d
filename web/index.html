@@ -295,8 +295,69 @@
     }
     .ending-actions button.primary { background: var(--gold); color: #0a0e17; border-color: var(--gold); }
 
+    /* Interactive Living Room Neon DJ Deck Modal */
+    .dj-modal {
+      position: fixed; inset: 0; z-index: 52; display: none; flex-direction: column;
+      align-items: center; justify-content: center; padding: 12px;
+      background: rgba(5, 8, 15, 0.88); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    }
+    .dj-modal.open { display: flex; }
+    .dj-box {
+      width: 100%; max-width: 410px; background: rgba(11, 15, 28, 0.97);
+      border: 1px solid rgba(56, 232, 255, 0.55); border-radius: 20px; padding: 12px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.8), 0 0 28px rgba(255, 61, 127, 0.18);
+    }
+    #djCanvas {
+      width: 100%; height: auto; aspect-ratio: 380 / 292; display: block;
+      border-radius: 14px; border: 1px solid rgba(255,255,255,0.14); margin-bottom: 8px;
+    }
+    .dj-tracks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+    .dj-track-btn {
+      padding: 7px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; cursor: pointer;
+      background: rgba(255,255,255,0.06); border: 1px solid var(--border); color: var(--text); text-align: left;
+    }
+    .dj-track-btn.on { background: rgba(56, 232, 255, 0.2); border-color: var(--cyan); color: var(--cyan); }
+    .dj-bass-row {
+      display: flex; align-items: center; gap: 8px; margin-bottom: 8px;
+      font-size: 11px; font-weight: 700; color: var(--muted);
+    }
+    .dj-bass-row input { flex: 1; accent-color: var(--pink); }
+    .dj-pads { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .dj-pad {
+      padding: 10px 4px; border-radius: 12px; font-size: 11px; font-weight: 800; cursor: pointer;
+      border: 1px solid var(--border); background: rgba(255,255,255,0.08); color: var(--text);
+    }
+    .dj-pad.drop { background: linear-gradient(135deg, #ff3d7f, #f0c24b); color: #0a0e17; border-color: #fff; }
+    .dj-pad.finish { background: rgba(56, 229, 156, 0.22); border-color: var(--green); color: var(--green); }
+
+    /* Interactive 14431 Tactical Minimap (bottom-right cleanly above interact pill & dock) */
+    .minimap-wrap {
+      position: fixed; right: 12px; bottom: calc(134px + var(--safe-b)); z-index: 19;
+      border-radius: 14px; overflow: hidden; border: 1px solid rgba(240, 194, 75, 0.45);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55); cursor: pointer; display: block;
+      transition: opacity 0.15s;
+    }
+    .minimap-wrap.hidden { display: none; }
+    #minimapCanvas { display: block; width: 132px; height: 144px; }
+    .toast.show ~ .minimap-wrap, .drawer.open ~ .minimap-wrap, .scene-card.open ~ .minimap-wrap { opacity: 0; pointer-events: none; }
+
+    /* Live 3D Screen-Projected Cast Speech Bubbles */
+    .speech-layer {
+      position: fixed; inset: 0; z-index: 12; pointer-events: none; overflow: hidden;
+    }
+    .speech-bubble {
+      position: absolute; transform: translate(-50%, -100%);
+      max-width: 175px; padding: 5px 9px; border-radius: 12px;
+      background: rgba(11, 15, 26, 0.86); border: 1px solid rgba(56, 232, 255, 0.42);
+      color: var(--text); font-size: 10.5px; line-height: 1.28; font-weight: 600;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5); pointer-events: auto; cursor: pointer;
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    }
+    .speech-bubble b { display: block; font-size: 9.5px; color: var(--gold); letter-spacing: 0.3px; margin-bottom: 1px; }
+    .speech-bubble.dog { border-color: rgba(240, 194, 75, 0.65); }
+
     /* Clean screenshot mode */
-    body.clean .top-hud, body.clean .dock, body.clean .joy, body.clean .toast, body.clean .drawer, body.clean .pin-banner, body.clean .interact-pill, body.clean .scene-card, body.clean .pong-modal, body.clean .ending-modal {
+    body.clean .top-hud, body.clean .dock, body.clean .joy, body.clean .toast, body.clean .drawer, body.clean .pin-banner, body.clean .interact-pill, body.clean .scene-card, body.clean .pong-modal, body.clean .dj-modal, body.clean .ending-modal, body.clean .minimap-wrap, body.clean .speech-layer {
       display: none !important;
     }
   </style>
@@ -304,12 +365,13 @@
 <body>
   <canvas id="gl"></canvas>
   <div class="vignette"></div>
+  <div class="speech-layer" id="speechLayer"></div>
 
   <div class="top-hud">
     <div class="top-row">
       <div class="brand">
         <b>KNIGHT HOUSE</b>
-        <span id="statusTag">7:30 PM · Fri</span>
+        <span id="statusTag">7:30 PM · Pre-Game</span>
       </div>
       <div class="meters">
         <div class="pill gold">Kelsey <strong id="mKelsey">82</strong></div>
@@ -359,6 +421,37 @@
     </div>
   </div>
 
+  <div class="dj-modal" id="djModal">
+    <div class="dj-box">
+      <div class="pong-top">
+        <div>
+          <div class="scene-kicker">LIVING ROOM NEON DJ DECK</div>
+          <div class="pong-score" id="djHype">Crowd 40% · Combo 0x · 120 BPM</div>
+        </div>
+        <button class="close-btn" id="djClose" aria-label="Close">×</button>
+      </div>
+      <div class="pong-status" id="djStatus">Spinning: Orlando Sunset House · Hit DROP on the gold beat ring!</div>
+      <canvas id="djCanvas" width="380" height="292"></canvas>
+      <div class="dj-tracks">
+        <button class="dj-track-btn on" data-track="sunset">Orlando Sunset (120)</button>
+        <button class="dj-track-btn" data-track="knightro">Knightro Bass (128)</button>
+        <button class="dj-track-btn" data-track="alafaya">Alafaya Trap (136)</button>
+        <button class="dj-track-btn" data-track="cocoa">Cocoa Chill (108)</button>
+      </div>
+      <div class="dj-bass-row">
+        <span>SUB BASS</span>
+        <input id="djBass" type="range" min="10" max="100" value="60" />
+        <span>HOA RISK</span>
+      </div>
+      <div class="dj-pads">
+        <button class="dj-pad drop" data-fx="drop">DROP!</button>
+        <button class="dj-pad" data-fx="airhorn">HORN 📣</button>
+        <button class="dj-pad" data-fx="scratch">SPIN 💿</button>
+        <button class="dj-pad finish" data-fx="finish">DONE ✓</button>
+      </div>
+    </div>
+  </div>
+
   <div class="ending-modal" id="endingModal">
     <div class="ending-box">
       <div class="ending-badge" id="endingBadge">FRIDAY NIGHT WRAP</div>
@@ -375,6 +468,10 @@
   <button class="interact-pill" id="interactPill">Talk / Interact</button>
 
   <div class="joy" id="joy" aria-label="Move joystick"><div class="joy-knob" id="joyKnob"></div></div>
+
+  <div class="minimap-wrap" id="minimapWrap" title="Tap a room to jump">
+    <canvas id="minimapCanvas" width="132" height="144"></canvas>
+  </div>
 
   <div class="drawer" id="drawer">
     <div class="drawer-head">
