@@ -1,7 +1,7 @@
 // Interactive 36-Cast Live Relationship Web Visualizer for Knight House (shows Dustin center, House Residents,
 // Main Crew, Dustin's Other Group, Melanie/Lianna Sister Alliance bond, and real-time Trust/Drama edge colors!).
 
-export function renderSocialWeb(canvas, gameState, selectedId, onSelect) {
+export function renderSocialWeb(canvas, gameState, selectedId, onSelect, gossipEdges = []) {
   const ctx = canvas.getContext('2d');
   const W = canvas.width;
   const H = canvas.height;
@@ -69,6 +69,26 @@ export function renderSocialWeb(canvas, gameState, selectedId, onSelect) {
     ctx.stroke();
   }
 
+  // Draw Live Gossip Engine multi-hop rumor arcs
+  if (Array.isArray(gossipEdges) && gossipEdges.length) {
+    ctx.save();
+    ctx.setLineDash([5, 4]);
+    for (const e of gossipEdges) {
+      const a = nodes.get(e.from);
+      const b = nodes.get(e.to);
+      if (!a || !b) continue;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.quadraticCurveTo(cx + (a.x - b.x) * 0.12, cy - 18, b.x, b.y);
+      ctx.strokeStyle = e.severity >= 2 ? '#ffb84d' : '#f0c24b';
+      ctx.shadowColor = '#f0c24b';
+      ctx.shadowBlur = 7;
+      ctx.lineWidth = 2.1;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   // Highlight glowing Melanie <-> Lianna Sister Alliance bond!
   const mel = nodes.get('melanie');
   const lia = nodes.get('lianna');
@@ -114,6 +134,10 @@ export function renderSocialWeb(canvas, gameState, selectedId, onSelect) {
   ctx.fillText('● 14431 Residents', 10, 29);
   ctx.fillStyle = '#ff5e92';
   ctx.fillText('● Dustin\'s Crew (Sister Bond)', 10, 42);
+  if (gossipEdges?.length) {
+    ctx.fillStyle = '#ffb84d';
+    ctx.fillText(`╌ Live Gossip Hops (${gossipEdges.length})`, 10, 55);
+  }
 
   canvas.onclick = e => {
     const r = canvas.getBoundingClientRect();

@@ -207,7 +207,7 @@
       color: #0a0e17; font-size: 13px; font-weight: 800; letter-spacing: 0.2px;
       border: 1px solid rgba(255, 255, 255, 0.45); cursor: pointer;
       box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5), 0 0 18px rgba(240, 194, 75, 0.35);
-      white-space: nowrap;
+      white-space: nowrap; max-width: 210px; overflow: hidden; text-overflow: ellipsis;
     }
     .interact-pill.show { display: flex; }
     .drawer.open ~ .interact-pill, .scene-card.open ~ .interact-pill { display: none !important; }
@@ -400,9 +400,28 @@
       width: 100%; height: auto; aspect-ratio: 360 / 330; display: block;
       border-radius: 14px; border: 1px solid var(--border); margin-bottom: 8px;
     }
+    .route-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-bottom: 7px; }
+    .route-btn {
+      padding: 6px 5px; border-radius: 9px; font-size: 10px; font-weight: 800; cursor: pointer;
+      background: rgba(255,255,255,0.06); border: 1px solid var(--border); color: var(--muted); text-align: center;
+    }
+    .route-btn.on { background: rgba(56, 232, 255, 0.22); border-color: var(--cyan); color: var(--cyan); }
+    .morning-banner {
+      position: relative; pointer-events: auto;
+      display: none; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 6px 10px; border-radius: 12px;
+      background: rgba(26, 20, 8, 0.90); border: 1px solid rgba(240, 194, 75, 0.65);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); font-size: 11px; font-weight: 700;
+    }
+    .morning-banner.show { display: flex; }
+    .morning-banner b { color: var(--gold); }
+    .morning-banner button {
+      border: 1px solid var(--border); background: rgba(255,255,255,0.10); color: var(--text);
+      border-radius: 999px; padding: 4px 8px; font-size: 10px; font-weight: 700; cursor: pointer;
+    }
 
     /* Clean screenshot mode */
-    body.clean .top-hud, body.clean .dock, body.clean .joy, body.clean .toast, body.clean .drawer, body.clean .pin-banner, body.clean .interact-pill, body.clean .scene-card, body.clean .pong-modal, body.clean .dj-modal, body.clean .drive-modal, body.clean .snap-modal, body.clean .ending-modal, body.clean .minimap-wrap, body.clean .speech-layer {
+    body.clean .top-hud, body.clean .dock, body.clean .joy, body.clean .toast, body.clean .drawer, body.clean .pin-banner, body.clean .morning-banner, body.clean .interact-pill, body.clean .scene-card, body.clean .pong-modal, body.clean .dj-modal, body.clean .drive-modal, body.clean .snap-modal, body.clean .ending-modal, body.clean .minimap-wrap, body.clean .speech-layer, body.clean #partyModal {
       display: none !important;
     }
   </style>
@@ -427,6 +446,13 @@
     </div>
     <div class="strip" id="lightStrip"></div>
     <div class="strip" id="roomStrip"></div>
+    <div class="morning-banner" id="morningBanner">
+      <div>☀️ <b id="morningCountText">SAT 11:12 AM · Clues 0/5</b></div>
+      <div style="display:flex;gap:5px;">
+        <button id="morningSnapsBtn">Night Snaps</button>
+        <button id="morningExitBtn">Back to Fri</button>
+      </div>
+    </div>
   </div>
 
   <div class="pin-banner" id="pinBanner">PAUSED · Tap any 3D surface to drop KH-PIN</div>
@@ -501,12 +527,17 @@
     <div class="drive-box">
       <div class="pong-top">
         <div>
-          <div class="scene-kicker">SR-528 BEACHLINE MIDNIGHT RUN</div>
+          <div class="scene-kicker">EAST ORLANDO OPEN-LOOP DRIVE</div>
           <div class="pong-score" id="driveHud">62 MPH · 0.0/45.0 mi · ★ 0</div>
         </div>
         <button class="close-btn" id="driveClose" aria-label="Close">×</button>
       </div>
-      <div class="pong-status" id="driveStatus">Drag/tap road to steer · Race 45 mi to Cocoa Beach Pier!</div>
+      <div class="pong-status" id="driveStatus">Drag/tap road to steer · Pick a route & driveway car!</div>
+      <div class="route-row">
+        <button class="route-btn" data-route="wawa">Alafaya Wawa (8m)</button>
+        <button class="route-btn" data-route="ucf">UCF Tailgate (14m)</button>
+        <button class="route-btn on" data-route="cocoa">Cocoa Beach (45m)</button>
+      </div>
       <canvas id="driveCanvas" width="380" height="320"></canvas>
       <div class="car-grid">
         <button class="car-btn" data-car="fj">Blue FJ Cruiser</button>
@@ -535,13 +566,27 @@
     </div>
   </div>
 
+  <div class="drive-modal" id="partyModal" style="z-index:56;">
+    <div class="snap-box" style="border-color:rgba(240,194,75,0.68);">
+      <div class="pong-top">
+        <div>
+          <div class="scene-kicker">PASS-THE-PHONE CO-OP</div>
+          <div class="pong-score" id="partyTitle">PASS-THE-PHONE PARTY MODE</div>
+        </div>
+        <button class="close-btn" id="partyClose" aria-label="Close">×</button>
+      </div>
+      <div id="partyBody"></div>
+    </div>
+  </div>
+
   <div class="ending-modal" id="endingModal">
     <div class="ending-box">
       <div class="ending-badge" id="endingBadge">FRIDAY NIGHT WRAP</div>
       <div class="ending-title" id="endingTitle">Knight House Recap</div>
       <div class="ending-body" id="endingBody"></div>
       <div class="ending-stats" id="endingStats"></div>
-      <div class="ending-actions">
+      <div class="ending-actions" style="flex-wrap:wrap;">
+        <button id="endingMorning" style="flex:1 1 100%;background:rgba(56,232,255,0.18);border-color:var(--cyan);color:var(--cyan);">☀️ Wake Up Sat 11:12 AM (Morning-After Forensics)</button>
         <button id="endingKeep">Keep Exploring</button>
         <button class="primary" id="endingReset">New Friday Night</button>
       </div>

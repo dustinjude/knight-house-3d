@@ -9,6 +9,9 @@ import {createMinimap} from './minimap.mjs';
 import {createSr528Game} from './sr528-run.mjs';
 import {createPhotoMode} from './photo-mode.mjs';
 import {renderSocialWeb} from './social-web.mjs';
+import {createGossipEngine} from './gossip-engine.mjs';
+import {buildForensicEvidence, loadCleanedEvidenceSet, saveCleanedEvidenceSet} from './morning-after.mjs';
+import {createPartyPassController} from './party-pass.mjs';
 import {NIGHT_SLOTS, INITIAL_MESSAGES, reactionMessagesForAction, evaluateNightEnding} from './group-chat.mjs';
 
 const qs = new URLSearchParams(location.search);
@@ -810,6 +813,10 @@ const pongGame = createBeerPongGame({
       cleared ? 'GARAGE CHAMP' : won ? 'HOT HAND' : 'BEER PONG',
     );
     updateMetersUI();
+    if (partyPass.isActive()) {
+      partyPass.recordScore(cupsSunk * 80 + (won ? 60 : 0), `${cupsSunk}/6 cups`);
+      return;
+    }
     if (fridayScenes.length && completedScenesSet.size >= fridayScenes.length) {
       setTimeout(() => openEnding(), 1200);
     }
@@ -878,6 +885,9 @@ const djMixer = createDjMixer({
       kelseyTriggered ? 'HOA WARNING' : 'DJ LEGEND',
     );
     updateMetersUI();
+    if (partyPass.isActive()) {
+      partyPass.recordScore(hype * 3 + bestCombo * 45, `${hype}% · ${bestCombo}x`);
+    }
   },
 });
 
@@ -906,7 +916,8 @@ function closeDj() {
 }
 document.getElementById('djClose')?.addEventListener('click', closeDj);
 
-// --- Live 3D Screen-Projected Cast Speech Bubbles & Direct Tap-to-Talk ---
+// --- Living Gossip Engine + Speech Bubbles + Tap-to-Talk ---
+const gossipEngine = createGossipEngine(() => gameState);
 const speechLayer = document.getElementById('speechLayer');
 const bubbleEls = new Map();
 
@@ -933,14 +944,15 @@ function interactWithCast(actorId) {
     openScene(sc.id, false);
     return;
   }
-  const line = (CAST_QUIPS[actorId] || (() => 'Having a blast at Knight House!'))();
-  showToast(actor.label, `"${line}"`, actor.sub, 'CAST CHAT');
+  const rumor = gossipEngine.getRumorForActor(actorId);
+  const line = rumor || (CAST_QUIPS[actorId] || (() => 'Having a blast at Knight House!'))();
+  showToast(actor.label, `"${line}"`, actor.sub, rumor ? 'LIVE GOSSIP' : 'CAST CHAT');
 }
 
 const _projVec = new THREE.Vector3();
 function updateSpeechBubbles() {
   if (!speechLayer) return;
-  const blocked = player.droneMode || drawerOpen || activeSceneId || pongModal?.classList.contains('open') || djModal?.classList.contains('open') || endingModal?.classList.contains('open');
+  const blocked = player.droneMode || drawerOpen || activeSceneId || pongModal?.classList.contains('open') || djModal?.classList.contains('open') || driveModal?.classList.contains('open') || snapModal?.classList.contains('open') || partyModal?.classList.contains('open') || endingModal?.classList.contains('open');
   if (blocked) {
     for (const el of bubbleEls.values()) el.style.display = 'none';
     return;
@@ -958,7 +970,9 @@ function updateSpeechBubbles() {
     const sx = (_projVec.x * 0.5 + 0.5) * W;
     const sy = (-_projVec.y * 0.5 + 0.5) * H;
     if (sx < 40 || sx > W - 40 || sy < 115 || sy > H - 115) continue;
-    candidates.push({id: actor.id, name: actor.label.split(' (')[0], text: (CAST_QUIPS[actor.id] || (() => 'Go Knights!'))(), sx, sy, dist, isDog: false});
+    const rumor = gossipEngine.getRumorForActor(actor.id);
+    const quip = rumor || (CAST_QUIPS[actor.id] || (() => 'Go Knights!'))();
+    candidates.push({id: actor.id, name: actor.label.split(' (')[0], text: quip, sx, sy, dist, isDog: false});
   }
   if (grizzly.loaded) {
     const gDist = player.pos.distanceTo(grizzly.group.position);
@@ -996,6 +1010,32 @@ function updateSpeechBubbles() {
   }
 }
 
+// --- Saturday 11:12 AM Morning-After Forensic Walkthrough State ---
+let morningAfterActive = false;
+let morningClues = [];
+const cleanedEvidenceSet = loadCleanedEvidenceSet();
+
+function syncMorningState() {
+  const snapsCount = typeof photoMode !== 'undefined' ? photoMode.getSnaps().length : 0;
+  morningClues = buildForensicEvidence(gameState, {pongBest, djBestCombo, snapsCount}, cleanedEvidenceSet);
+  world.syncForensicEvidence?.(morningClues, morningAfterActive);
+  const cleanedCount = morningClues.filter(c => c.cleaned).length;
+  const mb = document.getElementById('morningBanner');
+  if (mb) mb.classList.toggle('show', morningAfterActive);
+  const mct = document.getElementById('morningCountText');
+  if (mct) mct.textContent = `SAT 11:12 AM · Clues ${cleanedCount}/${morningClues.length}`;
+  const chip = document.getElementById('chipMorning');
+  if (chip) chip.classList.toggle('on', morningAfterActive);
+  if (morningAfterActive) {
+    const statusEl = document.getElementById('statusTag');
+    if (statusEl) statusEl.textContent = `Sat 11:12 AM · Morning After`;
+  } else {
+    const slot = currentNightSlot();
+    const statusEl = document.getElementById('statusTag');
+    if (statusEl) statusEl.textContent = `${slot.time} · ${slot.label}`;
+  }
+}
+
 // --- Interactive 14431 Stamford Cir Tactical Minimap ---
 const minimapWrap = document.getElementById('minimapWrap');
 let minimapVisible = true;
@@ -1016,6 +1056,8 @@ function refreshMinimap() {
     grizzlyPos: grizzly.group.position,
     sceneAnchors: SCENE_ANCHORS,
     completedScenes: completedScenesSet,
+    forensicClues: morningClues,
+    morningActive: morningAfterActive,
   });
 }
 
@@ -1028,30 +1070,34 @@ function toggleMinimap(force) {
   return minimapVisible;
 }
 
-// --- Playable SR-528 Beachline Midnight-to-Sunrise Arcade Driving Mini-Game ---
+// --- Playable East Orlando Open-Loop Arcade Driving Mini-Game ---
 const driveModal = document.getElementById('driveModal');
 const sr528Game = createSr528Game({
   canvas: document.getElementById('driveCanvas'),
   hudEl: document.getElementById('driveHud'),
   statusEl: document.getElementById('driveStatus'),
   carBtns: document.querySelectorAll('.car-btn'),
+  routeBtns: document.querySelectorAll('.route-btn'),
   nitroBtn: document.getElementById('driveNitro'),
   audio,
-  async onComplete({carName, stars, radarHits, timeSec}) {
+  async onComplete({routeId, routeName, carName, stars, radarHits, timeSec}) {
     completedScenesSet.add('scene_2f_balcony');
     try { localStorage.setItem(SCENES_DONE_KEY, JSON.stringify([...completedScenesSet])); } catch {}
     closeDrive();
     await sendEvent({actionType: 'spontaneous_road_trip', targetId: 'taran'});
     pushChatMessages([
-      {sender: 'Taran (Bed 2)', color: '#38e8ff', text: `WE MADE IT TO COCOA BEACH PIER IN ${timeSec}s IN THE ${carName.toUpperCase()}!! (${stars}★ · ${radarHits} radar pings) 🌅`},
+      {sender: 'Taran (Bed 2)', color: '#38e8ff', text: `WE CLEARED ${routeName.toUpperCase()} IN ${timeSec}s IN THE ${carName.toUpperCase()}!! (${stars}★ · ${radarHits} radar pings) 🌅`},
     ]);
     showToast(
-      'COCOA BEACH PIER SUNRISE! 🌅',
-      `Completed the 45-mile SR-528 Beachline Run in ${timeSec}s (${carName} · ${stars}★)!`,
+      `${routeName.toUpperCase()} COMPLETE!`,
+      `Arrived in ${timeSec}s (${carName} · ${stars}★ · route ${routeId}).`,
       radarHits ? `Orange County radar pings: ${radarHits}` : 'Clean run — zero tickets!',
-      'SUNRISE LEGENDS',
+      'OPEN-LOOP LEGEND',
     );
     updateMetersUI();
+    if (partyPass.isActive()) {
+      partyPass.recordScore(stars * 75 + 220 - radarHits * 35, `${stars}★ (${routeId})`);
+    }
   },
 });
 
@@ -1070,6 +1116,29 @@ function closeDrive() {
   driveModal?.classList.remove('open');
 }
 document.getElementById('driveClose')?.addEventListener('click', closeDrive);
+
+// --- Pass-the-Phone Party Mode Controller ---
+const partyModal = document.getElementById('partyModal');
+const partyPass = createPartyPassController({
+  modalEl: partyModal,
+  titleEl: document.getElementById('partyTitle'),
+  bodyEl: document.getElementById('partyBody'),
+  onLaunchMiniGame(kind) {
+    if (kind === 'pong') openPong();
+    else if (kind === 'dj') openDj();
+    else openDrive();
+  },
+  onFinishParty({champion, ranked}) {
+    audio.sfxEndingFanfare();
+    gameState.meters.partyEnergy = Math.min(100, (gameState.meters.partyEnergy || 42) + 18);
+    try { localStorage.setItem(STATE_KEY, JSON.stringify(gameState)); } catch {}
+    pushChatMessages([
+      {sender: 'Knight House Gauntlet 🏆', color: '#f0c24b', text: `MVP CROWNED: ${champion.name} won Pass-the-Phone with ${champion.score} pts! (${ranked.map(r => `${r.name}:${r.score}`).join(' · ')})`},
+    ]);
+    updateMetersUI();
+  },
+});
+document.getElementById('partyClose')?.addEventListener('click', () => partyPass.close());
 
 // --- Live UCF Polaroid / Snap Story Camera Mode ---
 const snapModal = document.getElementById('snapModal');
@@ -1249,13 +1318,127 @@ function openScene(sceneId, teleport = false) {
   return true;
 }
 
+let nearbyEvidenceId = null;
+
+function inspectEvidence(evId) {
+  syncMorningState();
+  const ev = morningClues.find(c => c.id === evId);
+  if (!ev) return false;
+  closeDrawer();
+  player.droneMode = false;
+  world.setCutaway(0);
+  syncCutawayBtn(0);
+  player.pos.set(ev.cam[0], ev.cam[1], ev.cam[2]);
+  const dir = new THREE.Vector3(ev.look[0] - ev.cam[0], ev.look[1] - ev.cam[1], ev.look[2] - ev.cam[2]).normalize();
+  player.yaw = Math.atan2(-dir.x, -dir.z);
+  player.pitch = Math.asin(Math.max(-0.9, Math.min(0.85, dir.y)));
+  syncCamera();
+  if (manualMode) renderer.render(scene, camera);
+
+  activeSceneId = ev.id;
+  document.getElementById('sceneKicker').textContent = `SATURDAY 11:12 AM · ${ev.room.toUpperCase()}`;
+  document.getElementById('sceneTitle').textContent = ev.title;
+  document.getElementById('scenePrompt').textContent = ev.clueText;
+  const choicesEl = document.getElementById('sceneChoices');
+  choicesEl.innerHTML = ev.cleaned
+    ? `<button class="choice-btn" id="btnCloseClue">✓ Already Cleaned Up<small>Keep inspecting 14431 Stamford Cir</small></button>`
+    : `<button class="choice-btn" id="btnCleanClue" style="background:rgba(56,229,156,0.20);border-color:var(--green);">
+        🧹 ${escHtml(ev.cleanLabel)}
+        <small style="color:var(--gold);">Kelsey Patience +${ev.kelseyReward} · Clears Morning-After Forensics</small>
+      </button>`;
+  choicesEl.querySelector('#btnCloseClue')?.addEventListener('click', () => closeSceneCard());
+  choicesEl.querySelector('#btnCleanClue')?.addEventListener('click', () => cleanEvidence(ev.id));
+  sceneCard.classList.add('open');
+  return true;
+}
+
+function cleanEvidence(evId) {
+  cleanedEvidenceSet.add(evId);
+  saveCleanedEvidenceSet(cleanedEvidenceSet);
+  const ev = morningClues.find(c => c.id === evId);
+  closeSceneCard();
+  if (ev) {
+    gameState.meters.kelseyPatience = Math.min(100, (gameState.meters.kelseyPatience || 82) + ev.kelseyReward);
+    gameState.meters.houseHeat = Math.max(0, (gameState.meters.houseHeat || 18) - 6);
+    try { localStorage.setItem(STATE_KEY, JSON.stringify(gameState)); } catch {}
+    showToast(`Cleaned: ${ev.title}`, `Kelsey appreciates the Saturday reset! (+${ev.kelseyReward} Trust)`, `${ev.room} Spotless`, 'FORENSICS');
+  }
+  audio.sfxChoice();
+  syncMorningState();
+  updateMetersUI();
+  refreshMinimap();
+  if (manualMode) renderer.render(scene, camera);
+}
+
+function enterMorningAfter(roomCam = null) {
+  closeDrawer();
+  closeSceneCard();
+  closePong();
+  closeDj();
+  closeDrive();
+  closeSnap();
+  closeEnding();
+  morningAfterActive = true;
+  setLighting('Sunday_Noon_Recovery');
+  if (roomCam) {
+    player.droneMode = false;
+    world.setCutaway(0);
+    syncCutawayBtn(0);
+    player.pos.set(...roomCam.cam);
+    const dir = new THREE.Vector3(roomCam.look[0] - roomCam.cam[0], roomCam.look[1] - roomCam.cam[1], roomCam.look[2] - roomCam.cam[2]).normalize();
+    player.yaw = Math.atan2(-dir.x, -dir.z);
+    player.pitch = Math.asin(Math.max(-0.9, Math.min(0.85, dir.y)));
+    syncCamera();
+  } else {
+    jumpToRoom('dustin');
+  }
+  syncMorningState();
+  refreshMinimap();
+  if (manualMode) renderer.render(scene, camera);
+  showToast('Sat 11:12 AM · Morning-After Walkthrough', 'Walk 14431 Stamford Cir in bright Florida noon sun to inspect & clean up last night\'s 5 forensic clues!', 'Evidence diamonds shown on minimap', 'MORNING AFTER');
+}
+
+function exitMorningAfter() {
+  morningAfterActive = false;
+  syncMorningState();
+  setLighting('Golden_Hour_PreGame');
+  refreshMinimap();
+  if (manualMode) renderer.render(scene, camera);
+}
+
+document.getElementById('endingMorning')?.addEventListener('click', () => enterMorningAfter());
+document.getElementById('morningExitBtn')?.addEventListener('click', () => exitMorningAfter());
+document.getElementById('morningSnapsBtn')?.addEventListener('click', () => openDrawer('snaps'));
+
 interactPill?.addEventListener('click', () => {
-  if (nearbySceneId) openScene(nearbySceneId, false);
+  if (morningAfterActive && nearbyEvidenceId) inspectEvidence(nearbyEvidenceId);
+  else if (nearbySceneId) openScene(nearbySceneId, false);
 });
 
 function updateProximityInteract() {
-  if (!interactPill || !fridayScenes.length || player.droneMode || pinDebugger.pinMode || drawerOpen || activeSceneId) {
+  if (!interactPill || player.droneMode || pinDebugger.pinMode || drawerOpen || activeSceneId) {
     interactPill?.classList.remove('show');
+    return;
+  }
+  if (morningAfterActive) {
+    let bestEv = null;
+    let bestD = 4.8;
+    for (const ev of morningClues) {
+      if (ev.cleaned) continue;
+      const d = Math.hypot(player.pos.x - ev.pos[0], (player.pos.y - (ev.pos[1] + 1.1)) * 1.3, player.pos.z - ev.pos[2]);
+      if (d < bestD) { bestD = d; bestEv = ev; }
+    }
+    nearbyEvidenceId = bestEv?.id || null;
+    if (bestEv) {
+      interactPill.textContent = `Inspect · ${bestEv.room.replace('Main ', '').replace(' & Driveway', '').replace(' & Firepit', '')}`;
+      interactPill.classList.add('show');
+    } else {
+      interactPill.classList.remove('show');
+    }
+    return;
+  }
+  if (!fridayScenes.length) {
+    interactPill.classList.remove('show');
     return;
   }
   let bestId = null;
@@ -1300,6 +1483,9 @@ async function sendEvent(packet) {
   }
 
   world.syncClutter(gameState.clutter || []);
+  gossipEngine.seedFromAction(packet.actionType, ev);
+  const hop = gossipEngine.propagateHop();
+  if (hop?.leakMsg) pushChatMessages([hop.leakMsg]);
   updateMetersUI();
   if (packet.actionType === 'pet_grizzly' || packet.actionType === 'toss_treat') {
     audio.sfxBark();
@@ -1324,7 +1510,7 @@ async function sendEvent(packet) {
   return ev;
 }
 
-// --- Top Lighting, Audio, Roof Cutaway & Room Strips ---
+// --- Top Lighting, Audio, Mic Sync, DJ, Drive, Snap, Morning-After & Room Strips ---
 const lightStrip = document.getElementById('lightStrip');
 
 function toggleAudio() {
@@ -1338,12 +1524,38 @@ function toggleAudio() {
   return on;
 }
 
+async function toggleMicSync() {
+  const chip = document.getElementById('chipMic');
+  if (audio.isMicSyncEnabled()) {
+    audio.disableMicSync();
+    if (chip) {
+      chip.classList.remove('on');
+      chip.textContent = 'Mic Sync 🎤';
+    }
+    return false;
+  }
+  const res = await audio.enableMicSync();
+  if (chip) {
+    chip.classList.add('on');
+    chip.textContent = res.source === 'mic' ? 'Mic LIVE 🎤' : 'Sync LIVE ✨';
+  }
+  showToast('Audio Synesthesia Active', res.source === 'mic' ? 'Living Room DJ lights & laser cones are now reacting to live room audio!' : 'Living Room DJ lights & laser cones synced to live beat harmonics!', 'Synesthesia Mode', 'AUDIO SYNC');
+  return true;
+}
+
 const audioChip = document.createElement('button');
 audioChip.id = 'chipAudio';
 audioChip.className = 'chip';
 audioChip.textContent = 'Sound: Off';
 audioChip.onclick = () => toggleAudio();
 lightStrip.appendChild(audioChip);
+
+const micChip = document.createElement('button');
+micChip.id = 'chipMic';
+micChip.className = 'chip cyan';
+micChip.textContent = 'Mic Sync 🎤';
+micChip.onclick = () => toggleMicSync();
+lightStrip.appendChild(micChip);
 
 const djChip = document.createElement('button');
 djChip.id = 'chipDj';
@@ -1355,9 +1567,23 @@ lightStrip.appendChild(djChip);
 const driveChip = document.createElement('button');
 driveChip.id = 'chipDrive';
 driveChip.className = 'chip pin-on';
-driveChip.textContent = 'SR-528 Run';
+driveChip.textContent = 'Orlando Run';
 driveChip.onclick = () => openDrive();
 lightStrip.appendChild(driveChip);
+
+const partyChip = document.createElement('button');
+partyChip.id = 'chipParty';
+partyChip.className = 'chip';
+partyChip.textContent = 'Pass-Play 🏆';
+partyChip.onclick = () => partyPass.open();
+lightStrip.appendChild(partyChip);
+
+const morningChip = document.createElement('button');
+morningChip.id = 'chipMorning';
+morningChip.className = 'chip';
+morningChip.textContent = 'Sat 11AM ☀️';
+morningChip.onclick = () => (morningAfterActive ? exitMorningAfter() : enterMorningAfter());
+lightStrip.appendChild(morningChip);
 
 const snapChip = document.createElement('button');
 snapChip.id = 'chipSnap';
@@ -1478,7 +1704,7 @@ function renderDrawer() {
   if (activeTab === 'chat') {
     drawerBody.innerHTML = `
       <div class="cast-stats" style="margin-bottom:8px">
-        <b>14431 Stamford Cir · UCF Group Chat</b> (live reactions to every move you make tonight)
+        <b>14431 Stamford Cir · UCF Group Chat</b> (live reactions to every move + multi-hop Gossip Engine)
       </div>
       <div id="chatFeed">
         ${chatMessages.map(m => `
@@ -1495,6 +1721,10 @@ function renderDrawer() {
         <input id="chatInput" placeholder="Text the UCF house group chat..." />
         <button id="chatSend">Send</button>
       </div>
+      <div class="say-box" style="margin-top:6px;">
+        <input id="rumorInput" placeholder="Plant secret rumor (spreads via gossip hops)..." />
+        <button id="rumorPlant" style="background:var(--pink);color:#fff;">Spread 🗣️</button>
+      </div>
     `;
     drawerBody.scrollTop = drawerBody.scrollHeight;
     const sendChat = () => {
@@ -1508,6 +1738,17 @@ function renderDrawer() {
     drawerBody.querySelector('#chatSend')?.addEventListener('click', sendChat);
     drawerBody.querySelector('#chatInput')?.addEventListener('keydown', e => {
       if (e.key === 'Enter') sendChat();
+    });
+    drawerBody.querySelector('#rumorPlant')?.addEventListener('click', () => {
+      const inp = drawerBody.querySelector('#rumorInput');
+      const text = inp?.value.trim();
+      if (!text) return;
+      inp.value = '';
+      gossipEngine.plantRumor({text, sourceId: 'dustin', topic: 'secret', severity: 2});
+      const h1 = gossipEngine.propagateHop();
+      if (h1?.leakMsg) pushChatMessages([h1.leakMsg]);
+      showToast('Rumor Planted 🗣️', `Seeded: "${text}" — watch it spread across the 36-Cast Social Web!`, 'Living Gossip Engine', 'GOSSIP HOP');
+      renderDrawer();
     });
     return;
   }
@@ -1591,6 +1832,7 @@ function renderDrawer() {
       return true;
     });
     const selChar = gameState.relationships[window.__khSelectedWebId || 'melanie'] || gameState.relationships.kelsey;
+    const latestRumor = gossipEngine.getActiveRumors().slice(-1)[0];
     drawerBody.innerHTML = `
       <div class="cast-filter">
         <button class="chip ${castFilter === 'web' ? 'on' : ''}" data-cf="web">🕸️ Social Web</button>
@@ -1601,6 +1843,10 @@ function renderDrawer() {
       </div>
       ${castFilter === 'web' ? `
         <canvas id="socialWebCanvas" width="360" height="330"></canvas>
+        ${latestRumor ? `<div class="cast-card" style="border-color:rgba(240,194,75,0.6);background:rgba(240,194,75,0.08);">
+          <div class="cast-top"><span class="cast-name">🗣️ Active Rumor (${latestRumor.carriers.length}/36 heard)</span><span class="badge gold">${latestRumor.hops.length} hops</span></div>
+          <div class="cast-stats" style="color:var(--text);">"${escHtml(latestRumor.mutatedText)}"</div>
+        </div>` : ''}
         ${selChar ? `<div class="cast-card" style="border-color:rgba(255,61,127,0.45);">
           <div class="cast-top"><span class="cast-name">${escHtml(selChar.displayTag)}</span><span class="badge pink">${escHtml(selChar.mood)}</span></div>
           <div class="cast-stats">Trust <b>${selChar.trust}</b> · Loyalty <b>${selChar.loyalty}</b> · Drama <b>${selChar.drama}</b> ${selChar.familyLinks?.some(l => l.relation === 'sister') ? '· <b>Sister Alliance Active 💛</b>' : ''}</div>
@@ -1625,7 +1871,7 @@ function renderDrawer() {
         renderSocialWeb(webCanvas, gameState, window.__khSelectedWebId || 'melanie', id => {
           window.__khSelectedWebId = id;
           renderDrawer();
-        });
+        }, gossipEngine.getEdges());
       }
     }
     for (const b of drawerBody.querySelectorAll('[data-cf]')) {
@@ -1698,10 +1944,18 @@ refreshMinimap();
 // --- Main Loop ---
 let prevTime = performance.now();
 let elapsed = 0;
+let gossipTickAcc = 0;
 
 function stepFrame(dt) {
   elapsed += dt;
-  world.updateEnvironment(dt, elapsed, gameState.meters.partyEnergy);
+  gossipTickAcc += dt;
+  if (gossipTickAcc >= 12.0) {
+    gossipTickAcc = 0;
+    const hop = gossipEngine.propagateHop();
+    if (hop?.leakMsg) pushChatMessages([hop.leakMsg]);
+  }
+  const reactive = audio.getReactiveLevels();
+  world.updateEnvironment(dt, elapsed, gameState.meters.partyEnergy, reactive);
   updateProximityInteract();
   updateSpeechBubbles();
   refreshMinimap();
@@ -1896,7 +2150,8 @@ window.__kh = {
   finishDjSet: () => djMixer.finishSet(),
   openDrive,
   closeDrive,
-  demoDriveSunset: () => sr528Game.demoSunsetCruiseForQa(),
+  setDriveRoute: r => sr528Game.setRoute(r),
+  demoDriveSunset: routeId => sr528Game.demoSunsetCruiseForQa(routeId),
   takeSnap,
   closeSnap,
   openSocialWeb(focusId = 'melanie') {
@@ -1904,6 +2159,26 @@ window.__kh = {
     castFilter = 'web';
     openDrawer('cast');
   },
+  enterMorningAfter,
+  exitMorningAfter,
+  inspectEvidence,
+  cleanEvidence,
+  plantRumor: (text, sourceId = 'dustin') => gossipEngine.plantRumor({text, sourceId, severity: 2}),
+  tickGossip: (steps = 3) => {
+    const hops = [];
+    for (let i = 0; i < steps; i++) {
+      const h = gossipEngine.propagateHop();
+      if (h) hops.push(h);
+    }
+    if (drawerOpen) renderDrawer();
+    return hops.length;
+  },
+  gossipSummary: () => ({count: gossipEngine.getActiveRumors().length, edges: gossipEngine.getEdges().length}),
+  toggleMicSync,
+  reactiveLevels: () => audio.getReactiveLevels(),
+  openPartyPass: () => partyPass.open(),
+  demoPartyPass: () => partyPass.demoLeaderboardForQa(),
+  closePartyPass: () => partyPass.close(),
   toggleMinimap,
   openEnding,
   closeEnding,

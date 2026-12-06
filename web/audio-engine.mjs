@@ -43,6 +43,13 @@ export const DJ_TRACKS = {
 export function createAudioEngine() {
   let ctx = null;
   let master = null;
+  let beatAnalyser = null;
+  let beatBins = null;
+  let micAnalyser = null;
+  let micBins = null;
+  let micStream = null;
+  let micSyncEnabled = false;
+  let micMode = 'off';
   let enabled = false;
   let musicTimer = null;
   let beatStep = 0;
@@ -62,7 +69,11 @@ export function createAudioEngine() {
     ctx = new AC();
     master = ctx.createGain();
     master.gain.value = 0.28;
-    master.connect(ctx.destination);
+    beatAnalyser = ctx.createAnalyser();
+    beatAnalyser.fftSize = 256;
+    beatBins = new Uint8Array(beatAnalyser.frequencyBinCount);
+    master.connect(beatAnalyser);
+    beatAnalyser.connect(ctx.destination);
     return ctx;
   }
 
@@ -158,8 +169,78 @@ export function createAudioEngine() {
     }
   }
 
+  function readBands(analyser, bins) {
+    analyser.getByteFrequencyData(bins);
+    let bass = 0, mid = 0, high = 0;
+    for (let i = 0; i < 6; i++) bass += bins[i];
+    for (let i = 6; i < 24; i++) mid += bins[i];
+    for (let i = 24; i < 64; i++) high += bins[i];
+    const nb = Math.min(1, bass / (6 * 210));
+    const nm = Math.min(1, mid / (18 * 180));
+    const nh = Math.min(1, high / (40 * 160));
+    const ov = Math.min(1, nb * 0.5 + nm * 0.35 + nh * 0.15);
+    return {bass: nb, mid: nm, high: nh, overall: ov, decibels: Math.round(42 + ov * 56)};
+  }
+
+  async function enableMicSync() {
+    micSyncEnabled = true;
+    const c = ensureCtx();
+    try {
+      if (c && navigator.mediaDevices?.getUserMedia) {
+        micStream = await navigator.mediaDevices.getUserMedia({audio: true});
+        const src = c.createMediaStreamSource(micStream);
+        micAnalyser = c.createAnalyser();
+        micAnalyser.fftSize = 256;
+        micBins = new Uint8Array(micAnalyser.frequencyBinCount);
+        src.connect(micAnalyser); // Never connect mic -> destination to avoid speaker feedback!
+        micMode = 'mic';
+        return {enabled: true, source: 'mic'};
+      }
+    } catch {
+      // Fallback cleanly to Beat Sync reactive mode when mic permission unavailable
+    }
+    micMode = 'beat';
+    return {enabled: true, source: 'beat'};
+  }
+
+  function disableMicSync() {
+    micSyncEnabled = false;
+    micMode = 'off';
+    micAnalyser = null;
+    micBins = null;
+    if (micStream) {
+      for (const tr of micStream.getTracks()) tr.stop();
+      micStream = null;
+    }
+    return false;
+  }
+
+  function getReactiveLevels() {
+    if (micSyncEnabled && micAnalyser && micBins) {
+      return {...readBands(micAnalyser, micBins), source: 'mic'};
+    }
+    if (enabled && beatAnalyser && beatBins) {
+      const b = readBands(beatAnalyser, beatBins);
+      if (b.overall > 0.02) return {...b, source: 'beat'};
+    }
+    if (micSyncEnabled || enabled) {
+      const phase = ((performance.now() - lastBeatAt) % ((60 / (currentTrack.bpm || 120)) * 1000)) / ((60 / (currentTrack.bpm || 120)) * 1000);
+      const kick = Math.pow(Math.max(0, 1 - phase * 2.2), 2);
+      const bass = 0.25 + kick * 0.72;
+      const high = 0.18 + Math.abs(Math.sin(phase * Math.PI * 2)) * 0.45;
+      const overall = Math.min(1, bass * 0.65 + high * 0.35);
+      return {bass, mid: overall, high, overall, decibels: Math.round(48 + overall * 48), source: micSyncEnabled ? 'beat' : 'synth'};
+    }
+    return {bass: 0, mid: 0, high: 0, overall: 0, decibels: 38, source: 'off'};
+  }
+
   return {
     isEnabled: () => enabled,
+    isMicSyncEnabled: () => micSyncEnabled,
+    getMicMode: () => micMode,
+    enableMicSync,
+    disableMicSync,
+    getReactiveLevels,
     getTrack: () => currentTrack,
     getBassLevel: () => bassLevel,
     getBeatPhase() {

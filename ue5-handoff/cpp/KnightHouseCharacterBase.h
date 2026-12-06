@@ -38,6 +38,14 @@ public:
     UFUNCTION(BlueprintImplementableEvent, Category = "KnightHouse|NPC")
     void BP_OnMoodChanged(const FString& NewMood, int32 NewTrust, int32 NewDrama);
 
+    /** Compute normalized Party Sheen, Drama Flush/Tension & Saturday Fatigue shaders for MetaHuman materials */
+    UFUNCTION(BlueprintCallable, Category = "KnightHouse|NPC")
+    void UpdateDynamicMoodMaterialParams(float PartyEnergy, float Drama, bool bIsMorningAfter);
+
+    /** Override in your MetaHuman Blueprint to write SkinSheen / BlushAmount / FatigueAmount scalars */
+    UFUNCTION(BlueprintImplementableEvent, Category = "KnightHouse|NPC")
+    void BP_ApplyPartyShaderState(float SkinSheen, float BlushAmount, float FatigueAmount);
+
 protected:
     virtual void BeginPlay() override;
 

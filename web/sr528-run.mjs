@@ -40,12 +40,45 @@ export const DRIVEWAY_CARS = {
   },
 };
 
-export function createSr528Game({canvas, hudEl, statusEl, carBtns, nitroBtn, audio, onComplete}) {
+export const ORLANDO_ROUTES = {
+  wawa: {
+    id: 'wawa',
+    name: 'Alafaya → Wawa Supply Run',
+    short: 'Alafaya Wawa (8m)',
+    miles: 8.0,
+    skyTop: '#0b1024',
+    skyMid: '#231742',
+    skyLow: '#ff3d7f',
+    rewardTag: '+Party +Kelsey Ice Run',
+  },
+  ucf: {
+    id: 'ucf',
+    name: 'UCF Memory Mall Tailgate',
+    short: 'UCF Tailgate (14m)',
+    miles: 14.0,
+    skyTop: '#1d4d8f',
+    skyMid: '#4f8fd4',
+    skyLow: '#f0c24b',
+    rewardTag: '+Campus Rep +Hype',
+  },
+  cocoa: {
+    id: 'cocoa',
+    name: 'SR-528 → Cocoa Beach Pier',
+    short: 'Cocoa Beach (45m)',
+    miles: 45.0,
+    skyTop: '#1c1842',
+    skyMid: '#7c2f68',
+    skyLow: '#ff8b4b',
+    rewardTag: 'Sunrise Bonfire Legends',
+  },
+};
+
+export function createSr528Game({canvas, hudEl, statusEl, carBtns, routeBtns, nitroBtn, audio, onComplete}) {
   const ctx = canvas.getContext('2d');
   const W = canvas.width;
   const H = canvas.height;
 
-  const GOAL_MILES = 45.0; // Orlando -> Cocoa Beach Pier on SR-528!
+  let selectedRoute = ORLANDO_ROUTES.cocoa;
   let selectedCar = DRIVEWAY_CARS.m3;
   let running = false;
   let rafId = null;
@@ -69,6 +102,22 @@ export function createSr528Game({canvas, hudEl, statusEl, carBtns, nitroBtn, aud
   let spawnTimer = 0.5;
   let finished = false;
 
+  function goalMiles() {
+    return selectedRoute?.miles || 45.0;
+  }
+
+  function setRoute(routeId) {
+    if (ORLANDO_ROUTES[routeId]) {
+      selectedRoute = ORLANDO_ROUTES[routeId];
+      if (routeBtns) {
+        for (const b of routeBtns) b.classList.toggle('on', b.dataset.route === routeId);
+      }
+      reset();
+      draw();
+    }
+    return selectedRoute;
+  }
+
   function reset() {
     playerX = 0;
     targetX = 0;
@@ -89,24 +138,24 @@ export function createSr528Game({canvas, hudEl, statusEl, carBtns, nitroBtn, aud
       {laneX: 0.68, z: 0.88, kind: 'police', color: '#1b2333'},
     ];
     spawnTimer = 0.45;
-    bannerText = `${selectedCar.name.toUpperCase()} — HIT THE BEACHLINE!`;
+    bannerText = `${selectedRoute.name.toUpperCase()} — LET'S ROLL!`;
     bannerTimer = 1.9;
     syncHud();
   }
 
   function syncHud() {
     if (hudEl) {
-      hudEl.textContent = `${Math.round(speedMph)} MPH · ${miles.toFixed(1)}/${GOAL_MILES} mi · ★ ${stars}`;
+      hudEl.textContent = `${Math.round(speedMph)} MPH · ${miles.toFixed(1)}/${goalMiles()} mi · ★ ${stars}`;
     }
     if (statusEl) {
       if (finished) {
-        statusEl.textContent = `🌅 ARRIVED AT COCOA BEACH PIER! (${stars} stars · ${radarHits} radar pings)`;
+        statusEl.textContent = `🌅 ARRIVED: ${selectedRoute.name}! (${stars} stars · ${radarHits} radar pings)`;
         statusEl.style.color = '#38e59c';
       } else if (policeFlash > 0) {
         statusEl.textContent = '🚨 ORANGE COUNTY RADAR PING! Ease off or dodge!';
         statusEl.style.color = '#ff5e92';
       } else {
-        statusEl.textContent = `Drag/tap road to steer · NITRO ${Math.round(nitro)}% · ${selectedCar.name}`;
+        statusEl.textContent = `Steer road · NITRO ${Math.round(nitro)}% · ${selectedRoute.short} · ${selectedCar.name}`;
         statusEl.style.color = '#f0c24b';
       }
     }
@@ -150,10 +199,11 @@ export function createSr528Game({canvas, hudEl, statusEl, carBtns, nitroBtn, aud
     playerX += (targetX - playerX) * Math.min(1, dt * 7.5 * selectedCar.handling);
     playerX = Math.max(-0.98, Math.min(0.98, playerX));
 
-    // Advance road & miles (scaled so 45 mi = exciting ~22-26 sec arcade run!)
+    // Scale distance rate so 8m, 14m, and 45m runs feel punchy and rewarding
     const speedFactor = speedMph / 100;
+    const miRate = goalMiles() / 22.0;
     roadPhase += dt * speedFactor * 4.2;
-    miles += dt * speedFactor * 1.85;
+    miles += dt * speedFactor * miRate;
 
     // Spawn traffic & UCF Nitro Stars
     spawnTimer -= dt * speedFactor;
@@ -200,16 +250,18 @@ export function createSr528Game({canvas, hudEl, statusEl, carBtns, nitroBtn, aud
       if (o.z < -0.08) obstacles.splice(i, 1);
     }
 
-    if (miles >= GOAL_MILES) {
-      miles = GOAL_MILES;
+    if (miles >= goalMiles()) {
+      miles = goalMiles();
       finished = true;
-      bannerText = '🌅 COCOA BEACH PIER REACHED!';
+      bannerText = `🏁 ${selectedRoute.name.toUpperCase()} COMPLETE!`;
       bannerTimer = 3.0;
       audio?.sfxEndingFanfare?.();
       syncHud();
       setTimeout(() => {
         stop();
         onComplete?.({
+          routeId: selectedRoute.id,
+          routeName: selectedRoute.name,
           carName: selectedCar.name,
           carId: selectedCar.id,
           stars,
@@ -224,14 +276,14 @@ export function createSr528Game({canvas, hudEl, statusEl, carBtns, nitroBtn, aud
   }
 
   function draw() {
-    const progress = Math.min(1, miles / GOAL_MILES); // 0 = 1:45 AM midnight, 1 = glowing Cocoa Beach Atlantic sunrise!
+    const progress = Math.min(1, miles / goalMiles());
     const horizonY = H * 0.38;
 
-    // Sky gradient shifting dynamically from deep Orlando midnight to golden-pink Cocoa Beach sunrise!
+    // Dynamic sky gradient per East Orlando Route (Midnight Wawa / Golden UCF Tailgate / Atlantic Sunrise)
     const sky = ctx.createLinearGradient(0, 0, 0, horizonY);
-    sky.addColorStop(0, progress > 0.5 ? '#1c1842' : '#080c1d');
-    sky.addColorStop(0.65, progress > 0.45 ? '#7c2f68' : '#182447');
-    sky.addColorStop(1, progress > 0.3 ? '#ff8b4b' : '#2e3e6b');
+    sky.addColorStop(0, selectedRoute.id === 'cocoa' && progress < 0.45 ? '#080c1d' : selectedRoute.skyTop);
+    sky.addColorStop(0.65, selectedRoute.id === 'cocoa' && progress < 0.45 ? '#182447' : selectedRoute.skyMid);
+    sky.addColorStop(1, selectedRoute.skyLow);
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, horizonY);
 
@@ -481,6 +533,11 @@ export function createSr528Game({canvas, hudEl, statusEl, carBtns, nitroBtn, aud
       });
     }
   }
+  if (routeBtns) {
+    for (const rb of routeBtns) {
+      rb.addEventListener('click', () => setRoute(rb.dataset.route));
+    }
+  }
   if (nitroBtn) {
     nitroBtn.addEventListener('pointerdown', () => { nitroActive = true; audio?.sfxBassDrop?.(); });
     nitroBtn.addEventListener('pointerup', () => { nitroActive = false; });
@@ -514,12 +571,19 @@ export function createSr528Game({canvas, hudEl, statusEl, carBtns, nitroBtn, aud
   return {
     start,
     stop,
-    demoSunsetCruiseForQa() {
+    setRoute,
+    demoSunsetCruiseForQa(routeId = 'ucf') {
       running = false;
       if (rafId) cancelAnimationFrame(rafId);
       rafId = null;
+      if (ORLANDO_ROUTES[routeId]) {
+        selectedRoute = ORLANDO_ROUTES[routeId];
+        if (routeBtns) {
+          for (const b of routeBtns) b.classList.toggle('on', b.dataset.route === routeId);
+        }
+      }
       selectedCar = DRIVEWAY_CARS.m3;
-      miles = 29.4;
+      miles = Number((goalMiles() * 0.68).toFixed(1));
       speedMph = 128;
       nitro = 72;
       nitroActive = true;
@@ -530,11 +594,11 @@ export function createSr528Game({canvas, hudEl, statusEl, carBtns, nitroBtn, aud
         {laneX: 0.0, z: 0.36, kind: 'star', color: '#f0c24b'},
         {laneX: 0.68, z: 0.74, kind: 'car', color: '#42a5f5'},
       ];
-      bannerText = 'SR-528 NITRO BOOST! 128 MPH 🔥';
+      bannerText = `${selectedRoute.short.toUpperCase()} · 128 MPH NITRO 🔥`;
       bannerTimer = 2.0;
       syncHud();
       draw();
-      return {miles, speedMph, stars, car: selectedCar.name};
+      return {routeId: selectedRoute.id, routeName: selectedRoute.name, miles, speedMph, stars, car: selectedCar.name};
     },
   };
 }

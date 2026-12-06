@@ -13,18 +13,21 @@
      - `DT_Rooms_14431.json` — Exact room centers (UE5 cm, Z-up) and interactive station IDs.
      - `DT_HouseEvents.json` — Consequence Director drama hooks.
      - `DT_Dialogue_FridayNight.json` — 7 complete Friday-Night UCF house-party scenes (21 branching choices across Garage Beer Pong, Living Room DJ Booth, Kitchen Island, Screened Lanai Sister Alliance, 2F Movie Room, 2F Balcony SR-528 Run, and Grizzly).
-     - **Ready-to-compile UE5 C++ Core (`ue5-handoff/cpp/` — 13 files):**
+     - **Ready-to-compile UE5 C++ Core (`ue5-handoff/cpp/` — 17 files):**
        - `KnightHouseTypes.h`, `KnightHouseDirectorSubsystem.h/.cpp` — direct `UGameInstanceSubsystem` port of `server/director-core.mjs` with Melanie/Lianna Sister Alliance propagation and Blueprint delegates (`OnMetersUpdated`, `OnRippleTriggered`, `OnClutterChanged`).
        - `KnightHouseInteractable.h/.cpp` — reusable `AActor` room station with proximity `USphereComponent` trigger and Blueprint interact hooks for Beer Pong, DJ Booth, Movie Projector, Kitchen Island, and Balcony stations.
-       - `KnightHouseCharacterBase.h/.cpp` — MetaHuman NPC base `ACharacter` wired directly to `UKnightHouseDirectorSubsystem` + `DT_Cast36` mood/trust/loyalty updates.
+       - `KnightHouseCharacterBase.h/.cpp` — MetaHuman NPC base `ACharacter` wired directly to `UKnightHouseDirectorSubsystem` + `DT_Cast36` mood/trust/loyalty updates, plus `UpdateDynamicMoodMaterialParams` (`SkinSheen`/`BlushAmount`/`FatigueAmount`) and `BP_ApplyPartyShaderState`.
        - `KnightHouseSaveGame.h/.cpp` — Mac & iOS `USaveGame` slot storing all 36 character relationships, meters, completed scenes, Beer Pong best score, and DJ Deck best combo.
        - `KnightHouseHUDWidgetBase.h/.cpp` — UMG `UUserWidget` base auto-bound to `UKnightHouseDirectorSubsystem` (`OnMetersChangedBP`, `OnRippleAlertBP`).
        - `KnightHouseLocalLLMClient.h/.cpp` — Zero-cost **Local 70B LLM NPC Brain** wired for Ollama / llama.cpp (`http://127.0.0.1:11434/api/chat`) on your **Mac M5 Max 128 GB** for unscripted MetaHuman voice/Audio2Face conversations!
-       - Run `./ue5-handoff/scripts/setup_mac_m5_max.sh /path/to/KnightHouseUE` to verify Mac M5 Max readiness and copy all 13 C++ files straight into `Source/KnightHouseUE/`!
+       - `KnightHouseGossipSubsystem.h/.cpp` — Living Gossip Engine `UGameInstanceSubsystem` propagating rumors across the 36-member cast with Sister Alliance express hops and `GetRumorsHeardBy` escalation queries.
+       - `KnightHouseAudioReactiveComponent.h/.cpp` — Audio-reactive spectrum analyzer component pushing sub/mid/high FFT levels via `PushSpectrumLevels` to `MPC_KnightHouseParty` for real-time Lumen club lighting.
+       - `ue5-handoff/scripts/import_lidar_room_props.py` — iPhone 18 Pro Max LiDAR `.usdz`/`.fbx`/`.obj`/`.glb` Nanite batch importer placing room scans directly into Bed 3 (`F2_Bed3_Dustin`).
+       - Run `./ue5-handoff/scripts/setup_mac_m5_max.sh /path/to/KnightHouseUE` to verify Mac M5 Max readiness and copy all 17 C++ files straight into `Source/KnightHouseUE/`!
 
 ## Recommended Work Split for Claude Code on Mac M5 Max
 1. **Drop in C++ Gameplay Core (`ue5-handoff/cpp/`):**
-   - Run `./ue5-handoff/scripts/setup_mac_m5_max.sh /path/to/KnightHouseUE`, compile with Xcode on M5 Max, and wire `DT_Cast36` + `DT_Dialogue_FridayNight` to UMG widgets & `UKnightHouseSaveGame`.
+   - Run `./ue5-handoff/scripts/setup_mac_m5_max.sh /path/to/KnightHouseUE`, compile with Xcode on M5 Max, and wire `DT_Cast36` + `DT_Dialogue_FridayNight` to UMG widgets, `UKnightHouseGossipSubsystem`, `UKnightHouseAudioReactiveComponent`, `import_lidar_room_props.py`, & `UKnightHouseSaveGame`.
 2. **Interactive 14431 Room Stations (TargetPoint anchors auto-spawned by `ue5_setup_knight_house.py`):**
    - **3-Car Garage Beer Pong** (`F1_Garage3Car`) — tap/throw arc mini-game spawning Solo cup clutter & boosting hype.
    - **Main Living Room DJ Booth** (`F1_MainLiving`) — music track/volume slider driving dynamic lights + Kelsey HOA noise heat after 11 PM.

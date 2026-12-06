@@ -139,9 +139,11 @@ test('Friday Night branching scenes & UE5 handoff DataTables validate cleanly', 
 
 const {NIGHT_SLOTS, INITIAL_MESSAGES, reactionMessagesForAction, evaluateNightEnding} = await import('../web/group-chat.mjs');
 const {DJ_TRACKS} = await import('../web/audio-engine.mjs');
-const {DRIVEWAY_CARS} = await import('../web/sr528-run.mjs');
+const {DRIVEWAY_CARS, ORLANDO_ROUTES} = await import('../web/sr528-run.mjs');
+const {createGossipEngine} = await import('../web/gossip-engine.mjs');
+const {buildForensicEvidence} = await import('../web/morning-after.mjs');
 
-test('UCF Group Chat, DJ Tracks, SR-528 Fleet, Night Clock endings, and all 13 UE5 C++ drop-in source files validate', () => {
+test('UCF Group Chat, DJ Tracks, SR-528 Fleet, Orlando Routes, Gossip Engine, Morning Forensics, and all 17 UE5 C++ + LiDAR scripts validate', () => {
   assert.equal(NIGHT_SLOTS.length, 7);
   assert.ok(INITIAL_MESSAGES.length >= 4);
   assert.equal(Object.keys(DJ_TRACKS).length, 4);
@@ -149,11 +151,35 @@ test('UCF Group Chat, DJ Tracks, SR-528 Fleet, Night Clock endings, and all 13 U
   for (const car of Object.values(DRIVEWAY_CARS)) {
     assert.ok(!/truck|pickup/i.test(car.name), `Driveway car ${car.name} must never be a truck`);
   }
+  assert.deepEqual(Object.keys(ORLANDO_ROUTES), ['wawa', 'ucf', 'cocoa']);
   assert.ok(reactionMessagesForAction('beer_pong_challenge', {}).length >= 1);
   assert.equal(evaluateNightEnding({meters: {houseHeat: 80, kelseyPatience: 25, partyEnergy: 90}}, 7, 5).badge, 'HOA BREAKER PULLED');
   assert.equal(evaluateNightEnding({meters: {houseHeat: 35, kelseyPatience: 75, partyEnergy: 70}, activeRipples: ['Event.SpontaneousRoadTrip']}, 7, 4).badge, 'SUNRISE LEGENDS');
   assert.equal(evaluateNightEnding({meters: {houseHeat: 35, kelseyPatience: 75, partyEnergy: 82}, activeRipples: []}, 7, 6).badge, 'LEGENDARY UCF HOST');
   assert.equal(evaluateNightEnding({meters: {houseHeat: 20, kelseyPatience: 80, partyEnergy: 55}, activeRipples: []}, 7, 3).badge, 'CHILL KNIGHT CREW');
+
+  const store = new KnightHouseStore(':memory:');
+  try {
+    const gossip = createGossipEngine(() => store.state);
+    gossip.clear();
+    gossip.plantRumor({
+      text: 'Both UCF crews meeting at the screened lanai',
+      sourceId: 'dustin',
+      seedCarriers: ['melanie'],
+      severity: 2,
+    });
+    const hop = gossip.propagateHop();
+    assert.equal(hop?.fromId, 'melanie');
+    assert.equal(hop?.toId, 'lianna', 'Sister Alliance express hop must reach Lianna immediately from Melanie');
+    assert.ok(gossip.getEdges().length >= 2);
+
+    const evidence = buildForensicEvidence(store.state, {pongBest: 6, djBestCombo: 8, snapsCount: 2});
+    assert.equal(evidence.length, 5);
+    assert.equal(evidence[0].id, 'ev_pizza_grizzly');
+    assert.equal(evidence[4].id, 'ev_lanai_memories');
+  } finally {
+    store.close();
+  }
 
   for (const f of [
     'KnightHouseTypes.h',
@@ -169,12 +195,19 @@ test('UCF Group Chat, DJ Tracks, SR-528 Fleet, Night Clock endings, and all 13 U
     'KnightHouseHUDWidgetBase.cpp',
     'KnightHouseLocalLLMClient.h',
     'KnightHouseLocalLLMClient.cpp',
+    'KnightHouseGossipSubsystem.h',
+    'KnightHouseGossipSubsystem.cpp',
+    'KnightHouseAudioReactiveComponent.h',
+    'KnightHouseAudioReactiveComponent.cpp',
   ]) {
     const src = readFileSync(join(ROOT, 'ue5-handoff/cpp', f), 'utf8');
     assert.ok(src.length > 200, `${f} must contain valid C++ implementation`);
   }
   const macSh = readFileSync(join(ROOT, 'ue5-handoff/scripts/setup_mac_m5_max.sh'), 'utf8');
   assert.ok(macSh.includes('KnightHouseUE'));
+  const lidarPy = readFileSync(join(ROOT, 'ue5-handoff/scripts/import_lidar_room_props.py'), 'utf8');
+  assert.ok(lidarPy.includes('F2_Bed3_Dustin'), 'import_lidar_room_props.py must target F2_Bed3_Dustin');
 });
 
 console.log(`All ${passed} Knight House Milestone 0 tests passed.`);
+

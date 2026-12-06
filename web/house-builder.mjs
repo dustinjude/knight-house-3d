@@ -955,6 +955,84 @@ export function buildKnightHouseScene(scene, renderer) {
     }
   }
 
+  const forensicGroup = new THREE.Group();
+  forensicGroup.name = 'MorningAfterForensicEvidence';
+  root.add(forensicGroup);
+  const forensicRings = [];
+
+  function syncForensicEvidence(evidenceList = [], active = false) {
+    while (forensicGroup.children.length) forensicGroup.remove(forensicGroup.children[0]);
+    forensicRings.length = 0;
+    if (!active) return;
+
+    const pizzaMat = new THREE.MeshStandardMaterial({color: 0xe6d3b3, roughness: 0.72});
+    const labelRedMat = new THREE.MeshStandardMaterial({color: 0xd92534, roughness: 0.5});
+    const noteMat = new THREE.MeshStandardMaterial({color: 0xffeb3b, emissive: 0x554400, emissiveIntensity: 0.45, roughness: 0.5});
+    const jacketMat = new THREE.MeshStandardMaterial({color: 0x2c5c94, roughness: 0.85});
+    const beaconMat = new THREE.MeshBasicMaterial({color: 0xf0c24b, transparent: true, opacity: 0.92, side: THREE.DoubleSide});
+    const coreMat = new THREE.MeshStandardMaterial({color: 0xff3d7f, emissive: 0xff3d7f, emissiveIntensity: 1.4, roughness: 0.25});
+
+    for (const ev of evidenceList) {
+      if (ev.cleaned) continue;
+      const g = new THREE.Group();
+      g.position.set(ev.pos[0], ev.pos[1], ev.pos[2]);
+
+      if (ev.kind === 'pizza') {
+        const box = tag(new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.06, 0.46), pizzaMat), ev.title);
+        box.position.y = 0.36;
+        box.rotation.y = 0.35;
+        g.add(box);
+        const logo = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.065, 0.26), labelRedMat);
+        logo.position.y = 0.36;
+        logo.rotation.y = 0.35;
+        g.add(logo);
+      } else if (ev.kind === 'cups') {
+        for (let i = 0; i < 6; i++) {
+          const cup = tag(new THREE.Mesh(cupGeo, cupMat), ev.title);
+          cup.position.set((i - 2.5) * 0.14, 0.06, Math.sin(i * 1.4) * 0.16);
+          cup.rotation.z = i % 2 === 0 ? Math.PI * 0.42 : 0;
+          g.add(cup);
+        }
+      } else if (ev.kind === 'note') {
+        const pad = tag(new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.04, 0.24), noteMat), ev.title);
+        pad.position.y = 0.12;
+        pad.rotation.y = -0.3;
+        g.add(pad);
+      } else if (ev.kind === 'hoa') {
+        const rutMat = new THREE.MeshStandardMaterial({color: 0x3b2a1e, roughness: 0.96});
+        for (const dx of [-0.55, 0.55]) {
+          const rut = tag(new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.04, 3.6), rutMat), ev.title);
+          rut.position.set(dx, -0.08, 0);
+          rut.rotation.y = 0.15;
+          g.add(rut);
+        }
+        const env = tag(new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.05, 0.18), noteMat), ev.title);
+        env.position.set(0, 0.18, 0);
+        g.add(env);
+      } else {
+        const jkt = tag(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.12, 0.34), jacketMat), ev.title);
+        jkt.position.y = 0.14;
+        jkt.rotation.y = 0.5;
+        g.add(jkt);
+      }
+
+      // Floating glowing clue ring + spinning diamond beacon
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.025, 8, 24).rotateX(Math.PI / 2), beaconMat);
+      ring.position.y = 1.05;
+      ring.userData.baseY = 1.05;
+      g.add(ring);
+      forensicRings.push(ring);
+
+      const diamond = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), coreMat);
+      diamond.position.y = 1.22;
+      diamond.userData.baseY = 1.22;
+      g.add(diamond);
+      forensicRings.push(diamond);
+
+      forensicGroup.add(g);
+    }
+  }
+
   const pinMarkerGroup = new THREE.Group();
   root.add(pinMarkerGroup);
   function addPinMarker(pin) {
@@ -1083,7 +1161,7 @@ export function buildKnightHouseScene(scene, renderer) {
     djFlashBoost = Math.min(1.0, 0.55 + combo * 0.15);
   }
 
-  function updateEnvironment(dt, elapsed, partyEnergy = 40) {
+  function updateEnvironment(dt, elapsed, partyEnergy = 40, reactive = null) {
     for (const p of palms) {
       const c = p.userData.crown;
       const s = p.userData.seed;
@@ -1091,6 +1169,10 @@ export function buildKnightHouseScene(scene, renderer) {
       c.rotation.x = Math.cos(elapsed * 0.85 + s * 1.3) * 0.032;
     }
     for (const f of fans) f.userData.blades.rotation.y += dt * 2.8;
+    for (const r of forensicRings) {
+      r.rotation.y += dt * 2.1;
+      r.position.y = (r.userData.baseY || 1.1) + Math.sin(elapsed * 3.2) * 0.08;
+    }
     const baseFire = LIGHTING_PRESETS[currentPresetKey].fireIntensity;
     if (baseFire > 0.3) {
       fireLight.intensity = baseFire * (0.85 + Math.sin(elapsed * 11.3) * 0.12 + Math.cos(elapsed * 17.7) * 0.08);
@@ -1110,22 +1192,25 @@ export function buildKnightHouseScene(scene, renderer) {
     // Cinema screen subtle bounce flicker
     projLight.intensity = 0.78 + Math.sin(elapsed * 5.2) * 0.14 + Math.cos(elapsed * 9.7) * 0.08;
 
-    // Sweeping Neon DJ Dancefloor Cones & Party Beat Light
+    // Sweeping Neon DJ Dancefloor Cones & Audio-Reactive Synesthesia Pulse
     if (djFlashBoost > 0) djFlashBoost = Math.max(0, djFlashBoost - dt * 1.6);
+    const rxBass = reactive?.overall > 0.05 ? reactive.bass : 0;
+    const rxHigh = reactive?.overall > 0.05 ? reactive.high : 0;
     const djBase = LIGHTING_PRESETS[currentPresetKey].djIntensity;
-    const pulse = 0.75 + Math.sin(elapsed * (4.5 + partyEnergy * 0.06)) * 0.35 + djFlashBoost * 0.7;
+    const pulse = 0.75 + Math.sin(elapsed * (4.5 + partyEnergy * 0.06)) * 0.35 + djFlashBoost * 0.7 + rxBass * 1.25;
     djLight.intensity = djBase * pulse * (0.6 + partyEnergy / 80);
-    djLight.color.setHSL((elapsed * 0.12) % 1, 0.92, 0.56);
+    djLight.color.setHSL((elapsed * (0.12 + rxHigh * 0.18)) % 1, 0.92, 0.56);
 
-    const activeBeams = currentPresetKey === '11PM_Rager_Night' || partyEnergy >= 72 || djFlashBoost > 0.05;
-    const beamTargetOp = activeBeams ? Math.min(0.14, 0.065 + (partyEnergy / 100) * 0.04 + djFlashBoost * 0.06) : 0.0;
+    const activeBeams = currentPresetKey === '11PM_Rager_Night' || partyEnergy >= 72 || djFlashBoost > 0.05 || rxBass > 0.28;
+    const beamTargetOp = activeBeams ? Math.min(0.16, 0.065 + (partyEnergy / 100) * 0.04 + djFlashBoost * 0.06 + rxBass * 0.07) : 0.0;
     djBeamMatL.opacity = beamTargetOp;
     djBeamMatR.opacity = beamTargetOp;
     if (activeBeams) {
-      djBeamL.rotation.z = Math.sin(elapsed * 1.9) * 0.48 + 0.18;
-      djBeamL.rotation.x = Math.cos(elapsed * 1.4) * 0.28 + 0.16;
-      djBeamR.rotation.z = -Math.sin(elapsed * 2.1 + 1.2) * 0.48 - 0.18;
-      djBeamR.rotation.x = Math.sin(elapsed * 1.5) * 0.28 + 0.16;
+      const spd = 1 + rxBass * 0.85;
+      djBeamL.rotation.z = Math.sin(elapsed * 1.9 * spd) * 0.48 + 0.18;
+      djBeamL.rotation.x = Math.cos(elapsed * 1.4 * spd) * 0.28 + 0.16;
+      djBeamR.rotation.z = -Math.sin(elapsed * 2.1 * spd + 1.2) * 0.48 - 0.18;
+      djBeamR.rotation.x = Math.sin(elapsed * 1.5 * spd) * 0.28 + 0.16;
     }
   }
 
@@ -1137,6 +1222,7 @@ export function buildKnightHouseScene(scene, renderer) {
     pickables,
     applyLighting,
     syncClutter,
+    syncForensicEvidence,
     addPinMarker,
     updateEnvironment,
     pulseDjLights,
