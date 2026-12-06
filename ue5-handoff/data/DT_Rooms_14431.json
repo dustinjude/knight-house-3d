@@ -1,0 +1,254 @@
+[
+  {
+    "Name": "F1_FrontEntry",
+    "Floor": 1,
+    "Label": "Front Double Mahogany Entry & Foyer",
+    "OwnerId": "",
+    "CenterCm": {
+      "X": -340,
+      "Y": 520,
+      "Z": 20
+    },
+    "InteractiveStation": "PlayerStart"
+  },
+  {
+    "Name": "F1_FrontLiving",
+    "Floor": 1,
+    "Label": "Front-Left Living Area",
+    "OwnerId": "",
+    "CenterCm": {
+      "X": -700,
+      "Y": 360,
+      "Z": 20
+    },
+    "InteractiveStation": ""
+  },
+  {
+    "Name": "F1_Bath",
+    "Floor": 1,
+    "Label": "Floor 1 Hall Bathroom",
+    "OwnerId": "",
+    "CenterCm": {
+      "X": -700,
+      "Y": 0,
+      "Z": 20
+    },
+    "InteractiveStation": ""
+  },
+  {
+    "Name": "F1_Bed6_Jason",
+    "Floor": 1,
+    "Label": "Bedroom 6 (Jason)",
+    "OwnerId": "jason",
+    "CenterCm": {
+      "X": -700,
+      "Y": -350,
+      "Z": 20
+    },
+    "InteractiveStation": ""
+  },
+  {
+    "Name": "F1_Dining",
+    "Floor": 1,
+    "Label": "Front-Center Dining Room",
+    "OwnerId": "",
+    "CenterCm": {
+      "X": -20,
+      "Y": 400,
+      "Z": 20
+    },
+    "InteractiveStation": ""
+  },
+  {
+    "Name": "F1_Stairs",
+    "Floor": 1,
+    "Label": "Center Oak Staircase (Right-to-Left)",
+    "OwnerId": "",
+    "CenterCm": {
+      "X": -120,
+      "Y": 105,
+      "Z": 180
+    },
+    "InteractiveStation": ""
+  },
+  {
+    "Name": "F1_MainLiving",
+    "Floor": 1,
+    "Label": "Main Living Room (Sectional, Fireplace & DJ Booth)",
+    "OwnerId": "",
+    "CenterCm": {
+      "X": -160,
+      "Y": -320,
+      "Z": 20
+    },
+    "InteractiveStation": "DJ_Booth"
+  },
+  {
+    "Name": "F1_Laundry",
+    "Floor": 1,
+    "Label": "Laundry Mudroom (House <-> Garage)",
+    "OwnerId": "",
+    "CenterCm": {
+      "X": 380,
+      "Y": 410,
+      "Z": 20
+    },
+    "InteractiveStation": ""
+  },
+  {
+    "Name": "F1_Kitchen",
+    "Floor": 1,
+    "Label": "Kitchen (Granite Island & Breakfast Bar)",
+    "OwnerId": "",
+    "CenterCm": {
+      "X": 380,
+      "Y": 30,
+      "Z": 20
+    },
+    "InteractiveStation": "Kitchen_Bar"
+  },
+  {
+    "Name": "F1_BreakfastNook",
+    "Floor": 1,
+    "Label": "Rear Round Breakfast Nook",
+    "OwnerId": "",
+    "CenterCm": {
+      "X": 395,
+      "Y": -425,
+      "Z": 20
+    },
+    "InteractiveStation": ""
+  },
+  {
+    "Name": "F1_Garage3Car",
+    "Floor": 1,
+    "Label": "Side-Entry 3-Car Garage (Beer Pong)",
+    "OwnerId": "",
+    "CenterCm": {
+      "X": 860,
+      "Y": 240,
+      "Z": 20
+    },
+    "InteractiveStation": "Beer_Pong"
+  },
+  {
+    "Name": "F1_ScreenedLanai",
+    "Floor": 1,
+    "Label": "Screened Lanai & Backyard Patio",
+    "OwnerId": "",
+    "CenterCm": {
+      "X": -80,
+      "Y": -1150,
+      "Z": 10
+    },
+    "InteractiveStation": "Backyard_Party"
+  },
+  {
+    "Name": "F2_Master_Kelsey",
+    "Floor": 2,
+    "Label": "Master Bedroom & Bath (Kelsey)",
+    "OwnerId": "kelsey",
+    "CenterCm": {
+      "X": -680,
+      "Y": -320,
+      "Z": 335
+    },
+    "InteractiveStation": "Balcony_Door"
+  },
+  {
+    "Name": "F2_MovieRoom",
+    "Floor": 2,
+    "Label": "Movie Room (120\" Projector Theater)",
+    "OwnerId": "",
+    "CenterCm": {
+      "X": -360,
+      "Y": -350,
+      "Z": 335
+    },
+    "InteractiveStation": "Projector_Theater"
+  },
+  {
+    "Name": "F2_Bed4_Roddy",
+    "Floor": 2,
+    "Label": "Rear Bedroom 4 (Roddy)",
+    "OwnerId": "roddy",
+    "CenterCm": {
+      "X": 0,
+      "Y": -350,
+      "Z": 335
+    },
+    "InteractiveStation": "Balcony_Door"
+  },
+  {
+    "Name": "F2_Bed3_Dustin",
+    "Floor": 2,
+    "Label": "Rear-Right Corner Bedroom 3 (Dustin)",
+    "OwnerId": "dustin",
+    "CenterCm": {
+      "X": 400,
+      "Y": -350,
+      "Z": 335
+    },
+    "InteractiveStation": "Player_Room"
+  },
+  {
+    "Name": "F2_HallBath",
+    "Floor": 2,
+    "Label": "Upstairs Hall Bathroom",
+    "OwnerId": "",
+    "CenterCm": {
+      "X": 420,
+      "Y": -30,
+      "Z": 335
+    },
+    "InteractiveStation": ""
+  },
+  {
+    "Name": "F2_Bed5_Trevor",
+    "Floor": 2,
+    "Label": "Mid-East Bedroom 5 (Trevor)",
+    "OwnerId": "trevor",
+    "CenterCm": {
+      "X": 420,
+      "Y": 240,
+      "Z": 335
+    },
+    "InteractiveStation": ""
+  },
+  {
+    "Name": "F2_Bed2_Taran",
+    "Floor": 2,
+    "Label": "Front-Right Corner Bedroom 2 (Taran)",
+    "OwnerId": "taran",
+    "CenterCm": {
+      "X": 420,
+      "Y": 490,
+      "Z": 335
+    },
+    "InteractiveStation": ""
+  },
+  {
+    "Name": "F2_OpenAtrium",
+    "Floor": 2,
+    "Label": "2-Story Open Atrium & Catwalk",
+    "OwnerId": "",
+    "CenterCm": {
+      "X": -240,
+      "Y": 360,
+      "Z": 335
+    },
+    "InteractiveStation": ""
+  },
+  {
+    "Name": "F2_HugeBalcony",
+    "Floor": 2,
+    "Label": "Huge 2F Balcony Overlooking Live Oaks",
+    "OwnerId": "",
+    "CenterCm": {
+      "X": -100,
+      "Y": -850,
+      "Z": 340
+    },
+    "InteractiveStation": "Balcony_Hangout"
+  }
+]

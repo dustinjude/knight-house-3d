@@ -1,0 +1,50 @@
+[
+  {
+    "Name": "CrossGroupCollision",
+    "Trigger": "main_house_crew + dustin_other_group in same room",
+    "KelseyHeatDelta": 8,
+    "PartyEnergyDelta": 15,
+    "SisterAllianceCheck": true,
+    "Description": "Dustin bridges both friend circles — triggers gossip, rivalry, or legendary crossover energy."
+  },
+  {
+    "Name": "MelanieLiannaBacking",
+    "Trigger": "Conflict involving Melanie or Lianna",
+    "KelseyHeatDelta": 5,
+    "PartyEnergyDelta": 10,
+    "SisterAllianceCheck": true,
+    "Description": "Melanie and Lianna always back each other up as sisters — siding against one drops trust with both."
+  },
+  {
+    "Name": "GarageBeerPongRun",
+    "Trigger": "Player wins 3 cups in F1_Garage3Car",
+    "KelseyHeatDelta": 6,
+    "PartyEnergyDelta": 18,
+    "SisterAllianceCheck": false,
+    "Description": "Solo cup clutter spawns on garage table; house hype climbs."
+  },
+  {
+    "Name": "DJBoothBassDrop",
+    "Trigger": "DJ Booth volume pushed past 80% after 11PM",
+    "KelseyHeatDelta": 22,
+    "PartyEnergyDelta": 28,
+    "SisterAllianceCheck": false,
+    "Description": "University Estates HOA noise risk spikes; Kelsey patience drops rapidly."
+  },
+  {
+    "Name": "GrizzlyZoomies",
+    "Trigger": "Front door left open or snacks spilled on patio",
+    "KelseyHeatDelta": -10,
+    "PartyEnergyDelta": 12,
+    "SisterAllianceCheck": false,
+    "Description": "Grizzly boosts everyone's mood and cools Kelsey down."
+  },
+  {
+    "Name": "MovieRoomLateNight",
+    "Trigger": "Start projector in F2_MovieRoom",
+    "KelseyHeatDelta": -6,
+    "PartyEnergyDelta": 6,
+    "SisterAllianceCheck": false,
+    "Description": "Chill late-night hangout spot for 1-on-1 trust building."
+  }
+]

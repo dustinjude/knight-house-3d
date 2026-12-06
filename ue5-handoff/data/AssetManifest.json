@@ -1,0 +1,211 @@
+{
+  "project": "KnightHouse",
+  "address": "14431 Stamford Cir, Orlando, FL 32826",
+  "targetUEVersion": "5.7 / 5.8+",
+  "targetHardware": "Mac M5 Max 128GB + iPhone 18 Pro Max (Native iOS Metal)",
+  "houseMeshes": [
+    "assets/house/SM_14431_Floor1.fbx",
+    "assets/house/SM_14431_Floor2.fbx",
+    "assets/house/SM_14431_Roof.fbx"
+  ],
+  "drivewayFleet": [
+    {
+      "id": "Car_FJ_Cruiser",
+      "file": "assets/props/prop_fj.glb",
+      "label": "Voodoo Blue Toyota FJ Cruiser",
+      "posCm": {
+        "X": 1520,
+        "Y": 280,
+        "Z": 0
+      },
+      "rotZ": 90
+    },
+    {
+      "id": "Car_BMW_M3",
+      "file": "assets/props/prop_m3.glb",
+      "label": "Silver E46 BMW M3 Coupe",
+      "posCm": {
+        "X": 1520,
+        "Y": 620,
+        "Z": 0
+      },
+      "rotZ": 90
+    },
+    {
+      "id": "Car_VW_Golf",
+      "file": "assets/props/prop_golf.glb",
+      "label": "Black Mk5 VW Golf GTI",
+      "posCm": {
+        "X": 1160,
+        "Y": 1060,
+        "Z": 0
+      },
+      "rotZ": 18
+    },
+    {
+      "id": "Car_90s_Sedan",
+      "file": "assets/props/prop_90s.glb",
+      "label": "Champagne 90s Toyota Camry",
+      "posCm": {
+        "X": -680,
+        "Y": 1380,
+        "Z": 0
+      },
+      "rotZ": -8
+    }
+  ],
+  "heroProps": [
+    {
+      "id": "Prop_LiveOak_BackWest",
+      "file": "assets/props/prop_live_oak.glb",
+      "posCm": {
+        "X": -1150,
+        "Y": -1550,
+        "Z": 0
+      },
+      "scale": 1
+    },
+    {
+      "id": "Prop_LiveOak_BackEast",
+      "file": "assets/props/prop_live_oak.glb",
+      "posCm": {
+        "X": 1050,
+        "Y": -1650,
+        "Z": 0
+      },
+      "scale": 1.15
+    },
+    {
+      "id": "Prop_Sectional",
+      "file": "assets/props/prop_sectional.glb",
+      "posCm": {
+        "X": -140,
+        "Y": -310,
+        "Z": 20
+      },
+      "scale": 1
+    },
+    {
+      "id": "SK_Grizzly",
+      "file": "assets/props/SK_Grizzly.glb",
+      "posCm": {
+        "X": -160,
+        "Y": -1480,
+        "Z": 10
+      },
+      "scale": 1
+    }
+  ],
+  "metaHumanCandidates": [
+    {
+      "id": "crew_guy1",
+      "headBustObj": "metahumans/crew_guy1/crew_guy1_head_bust.obj",
+      "fullBody80kGlb": "../web/models/crew_guy1.glb",
+      "lightstageViews": [
+        "metahumans/crew_guy1/view1_front.jpg",
+        "metahumans/crew_guy1/view2_3q_left.jpg",
+        "metahumans/crew_guy1/view3_3q_right.jpg",
+        "metahumans/crew_guy1/view4_back.jpg"
+      ]
+    },
+    {
+      "id": "crew_guy2",
+      "headBustObj": "metahumans/crew_guy2/crew_guy2_head_bust.obj",
+      "fullBody80kGlb": "../web/models/crew_guy2.glb",
+      "lightstageViews": [
+        "metahumans/crew_guy2/view1_front.jpg",
+        "metahumans/crew_guy2/view2_3q_left.jpg",
+        "metahumans/crew_guy2/view3_3q_right.jpg",
+        "metahumans/crew_guy2/view4_back.jpg"
+      ]
+    },
+    {
+      "id": "crew_guy3",
+      "headBustObj": "metahumans/crew_guy3/crew_guy3_head_bust.obj",
+      "fullBody80kGlb": "../web/models/crew_guy3.glb",
+      "lightstageViews": [
+        "metahumans/crew_guy3/view1_front.jpg",
+        "metahumans/crew_guy3/view2_3q_left.jpg",
+        "metahumans/crew_guy3/view3_3q_right.jpg",
+        "metahumans/crew_guy3/view4_back.jpg"
+      ]
+    },
+    {
+      "id": "crew_guy4",
+      "headBustObj": "metahumans/crew_guy4/crew_guy4_head_bust.obj",
+      "fullBody80kGlb": "../web/models/crew_guy4.glb",
+      "lightstageViews": [
+        "metahumans/crew_guy4/view1_front.jpg",
+        "metahumans/crew_guy4/view2_3q_left.jpg",
+        "metahumans/crew_guy4/view3_3q_right.jpg",
+        "metahumans/crew_guy4/view4_back.jpg"
+      ]
+    },
+    {
+      "id": "crew_guy5",
+      "headBustObj": "metahumans/crew_guy5/crew_guy5_head_bust.obj",
+      "fullBody80kGlb": "../web/models/crew_guy5.glb",
+      "lightstageViews": [
+        "metahumans/crew_guy5/view1_front.jpg",
+        "metahumans/crew_guy5/view2_3q_left.jpg",
+        "metahumans/crew_guy5/view3_3q_right.jpg",
+        "metahumans/crew_guy5/view4_back.jpg"
+      ]
+    },
+    {
+      "id": "crew_guy6",
+      "headBustObj": "metahumans/crew_guy6/crew_guy6_head_bust.obj",
+      "fullBody80kGlb": "../web/models/crew_guy6.glb",
+      "lightstageViews": [
+        "metahumans/crew_guy6/view1_front.jpg",
+        "metahumans/crew_guy6/view2_3q_left.jpg",
+        "metahumans/crew_guy6/view3_3q_right.jpg",
+        "metahumans/crew_guy6/view4_back.jpg"
+      ]
+    },
+    {
+      "id": "crew_girl1",
+      "headBustObj": "metahumans/crew_girl1/crew_girl1_head_bust.obj",
+      "fullBody80kGlb": "../web/models/crew_girl1.glb",
+      "lightstageViews": [
+        "metahumans/crew_girl1/view1_front.jpg",
+        "metahumans/crew_girl1/view2_3q_left.jpg",
+        "metahumans/crew_girl1/view3_3q_right.jpg",
+        "metahumans/crew_girl1/view4_back.jpg"
+      ]
+    },
+    {
+      "id": "crew_girl2",
+      "headBustObj": "metahumans/crew_girl2/crew_girl2_head_bust.obj",
+      "fullBody80kGlb": "../web/models/crew_girl2.glb",
+      "lightstageViews": [
+        "metahumans/crew_girl2/view1_front.jpg",
+        "metahumans/crew_girl2/view2_3q_left.jpg",
+        "metahumans/crew_girl2/view3_3q_right.jpg",
+        "metahumans/crew_girl2/view4_back.jpg"
+      ]
+    },
+    {
+      "id": "sister_a",
+      "headBustObj": "metahumans/sister_a/sister_a_head_bust.obj",
+      "fullBody80kGlb": "../web/models/sister_a.glb",
+      "lightstageViews": [
+        "metahumans/sister_a/view1_front.jpg",
+        "metahumans/sister_a/view2_3q_left.jpg",
+        "metahumans/sister_a/view3_3q_right.jpg",
+        "metahumans/sister_a/view4_back.jpg"
+      ]
+    },
+    {
+      "id": "sister_b",
+      "headBustObj": "metahumans/sister_b/sister_b_head_bust.obj",
+      "fullBody80kGlb": "../web/models/sister_b.glb",
+      "lightstageViews": [
+        "metahumans/sister_b/view1_front.jpg",
+        "metahumans/sister_b/view2_3q_left.jpg",
+        "metahumans/sister_b/view3_3q_right.jpg",
+        "metahumans/sister_b/view4_back.jpg"
+      ]
+    }
+  ]
+}
