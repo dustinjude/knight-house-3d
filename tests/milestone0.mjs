@@ -142,6 +142,7 @@ const {DJ_TRACKS} = await import('../web/audio-engine.mjs');
 const {DRIVEWAY_CARS, ORLANDO_ROUTES} = await import('../web/sr528-run.mjs');
 const {createGossipEngine} = await import('../web/gossip-engine.mjs');
 const {buildForensicEvidence} = await import('../web/morning-after.mjs');
+const {createPartyTimeline} = await import('../web/party-timeline.mjs');
 
 test('UCF Group Chat, DJ Tracks, SR-528 Fleet, Orlando Routes, Gossip Engine, Morning Forensics, and all 17 UE5 C++ + LiDAR scripts validate', () => {
   assert.equal(NIGHT_SLOTS.length, 7);
@@ -207,6 +208,24 @@ test('UCF Group Chat, DJ Tracks, SR-528 Fleet, Orlando Routes, Gossip Engine, Mo
   assert.ok(macSh.includes('KnightHouseUE'));
   const lidarPy = readFileSync(join(ROOT, 'ue5-handoff/scripts/import_lidar_room_props.py'), 'utf8');
   assert.ok(lidarPy.includes('F2_Bed3_Dustin'), 'import_lidar_room_props.py must target F2_Bed3_Dustin');
+});
+
+test('Wave 3 Tripo H3.5 cast, Tripo CLI tool, and Party Timeline work', () => {
+  const tl = createPartyTimeline();
+  tl.clear();
+  const initialCount = tl.getEntries().length;
+  assert.equal(initialCount, 1);
+  tl.addEntry({ time: '8:30 PM', tag: 'TEST', title: 'Timeline Check' });
+  assert.equal(tl.getEntries().length, 2);
+  assert.equal(tl.getEntries()[0].title, 'Timeline Check');
+
+  const tripoSrc = readFileSync(join(ROOT, 'tools/tripo.mjs'), 'utf8');
+  assert.ok(tripoSrc.includes('v3.5-20261108'), 'tools/tripo.mjs must target Tripo v3.5-20261108');
+
+  const appSrc = readFileSync(join(ROOT, 'web/app.mjs'), 'utf8');
+  for (const id of ['crew_girl3', 'crew_girl4', 'crew_girl5', 'crew_girl6', 'crew_guy7']) {
+    assert.ok(appSrc.includes(id), `web/app.mjs must wire Wave 3 hero ${id}`);
+  }
 });
 
 console.log(`All ${passed} Knight House Milestone 0 tests passed.`);

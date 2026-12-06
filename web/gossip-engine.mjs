@@ -15,10 +15,15 @@ const ACTOR_TO_CAST = {
   crew_guy1: 'kevin',
   crew_guy2: 'chance',
   crew_girl1: 'izzy',
+  crew_girl3: 'brittany',
+  crew_girl4: 'somaya',
+  crew_girl5: 'caroline',
+  crew_girl6: 'celeste',
+  crew_guy7: 'sean',
   julia: 'leah',
 };
 
-const PRIORITY_RING = ['taran', 'kelsey', 'roddy', 'trevor', 'jason', 'melanie', 'lianna', 'izzy', 'leah', 'kevin', 'chance'];
+const PRIORITY_RING = ['taran', 'kelsey', 'roddy', 'trevor', 'jason', 'melanie', 'lianna', 'brittany', 'somaya', 'caroline', 'celeste', 'sean', 'izzy', 'leah', 'kevin', 'chance'];
 
 export function createGossipEngine(getGameState) {
   let rumors = (() => {

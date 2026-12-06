@@ -12,12 +12,14 @@ import {renderSocialWeb} from './social-web.mjs';
 import {createGossipEngine} from './gossip-engine.mjs';
 import {buildForensicEvidence, loadCleanedEvidenceSet, saveCleanedEvidenceSet} from './morning-after.mjs';
 import {createPartyPassController} from './party-pass.mjs';
+import {createPartyTimeline} from './party-timeline.mjs';
 import {NIGHT_SLOTS, INITIAL_MESSAGES, reactionMessagesForAction, evaluateNightEnding} from './group-chat.mjs';
 
 const qs = new URLSearchParams(location.search);
 if (qs.get('clean') === '1') document.body.classList.add('clean');
 const manualMode = qs.get('manual') === '1';
 const audio = createAudioEngine();
+const partyTimeline = createPartyTimeline();
 
 // Dynamic import of shared Consequence Director core (works both under Node server & static Netlify preview)
 const {createInitialState, evaluateConsequence} = await import(
@@ -298,13 +300,41 @@ const CAST_SPECS = [
     pos: [-1.4, 3.40, -8.55], rotY: Math.PI, phase: 0.29,
     waypoints: [[-1.4, 3.40, -8.55], [1.6, 3.40, -8.65], [-3.8, 3.40, -8.55]],
   },
+  {
+    id: 'crew_girl3', label: 'Girl #3 (Blonde Curvy)', sub: 'Wave 3 Tripo H3.5 8K · Backyard Firepit', height: 1.69, rotYOffset: -Math.PI / 2, walkSpeed: 0.94, hasIdle: true,
+    pos: [-3.6, 0.10, -13.4], rotY: Math.PI * 0.2, phase: 0.15,
+    waypoints: [[-3.6, 0.10, -13.4], [-2.0, 0.10, -12.6], [-4.8, 0.10, -13.8]],
+  },
+  {
+    id: 'crew_girl4', label: 'Girl #4 (Latina Curls)', sub: 'Wave 3 Tripo H3.5 8K · Kitchen Island', height: 1.63, rotYOffset: -Math.PI / 2, walkSpeed: 0.90, hasIdle: true,
+    pos: [3.6, 0.20, -1.7], rotY: -Math.PI * 0.65, phase: 0.42,
+    waypoints: [[3.6, 0.20, -1.7], [2.4, 0.20, -3.4], [4.5, 0.20, -2.5]],
+  },
+  {
+    id: 'crew_girl5', label: 'Girl #5 (Auburn Athlete)', sub: 'Wave 3 Tripo H3.5 8K · 2F Balcony East', height: 1.75, rotYOffset: -Math.PI / 2, walkSpeed: 1.05, hasIdle: true,
+    pos: [2.1, 3.40, -8.55], rotY: Math.PI, phase: 0.58,
+    waypoints: [[2.1, 3.40, -8.55], [4.3, 3.40, -8.45], [0.2, 3.40, -8.65]],
+  },
+  {
+    id: 'crew_girl6', label: 'Girl #6 (Braids Hourglass)', sub: 'Wave 3 Tripo H3.5 8K · Living Room DJ Floor', height: 1.67, rotYOffset: -Math.PI / 2, walkSpeed: 0.92, hasIdle: true,
+    pos: [-1.5, 0.20, -3.7], rotY: 0.35, phase: 0.25,
+    waypoints: [[-1.5, 0.20, -3.7], [-0.4, 0.20, -3.2], [-2.1, 0.20, -2.1]],
+  },
+  {
+    id: 'crew_guy7', label: 'Guy #7 (Surfer Athlete)', sub: 'Wave 3 Tripo H3.5 8K · Living Foyer Entry', height: 1.91, rotYOffset: -Math.PI / 2, walkSpeed: 1.08, hasIdle: true,
+    pos: [-0.8, 0.20, 2.7], rotY: Math.PI, phase: 0.71,
+    waypoints: [[-0.8, 0.20, 2.7], [0.8, 0.20, 2.2], [-2.4, 0.20, 3.5]],
+  },
 ];
 
 const castActors = new Map();
 for (const spec of CAST_SPECS) {
   const actor = {
     ...spec,
+    walkSpeed: spec.walkSpeed || 0.98,
     group: new THREE.Group(),
+    model: null,
+    baseY: 0,
     mixer: null,
     actions: {},
     activeAnim: 'Rest',
@@ -374,6 +404,7 @@ async function loadActor(actor) {
       }
     });
 
+    if (actor.rotYOffset) model.rotation.y = actor.rotYOffset;
     const box = new THREE.Box3().setFromObject(model);
     const size = box.getSize(new THREE.Vector3());
     const scale = actor.height / Math.max(size.y, 0.01);
@@ -386,12 +417,17 @@ async function loadActor(actor) {
     );
 
     actor.group.add(model);
+    actor.model = model;
+    actor.baseY = model.position.y;
+    actor.baseScale = scale;
     actor.loaded = true;
     actor.modelStats = {tris: Math.round(tris), bones};
     world.pickables.push(model);
 
     actor.mixer = new THREE.AnimationMixer(model);
-    for (const [clipName, url] of [['Walk', `./models/${actor.id}-walk.glb`], ['Run', `./models/${actor.id}-run.glb`]]) {
+    const animUrls = [['Walk', `./models/${actor.id}-walk.glb`], ['Run', `./models/${actor.id}-run.glb`]];
+    if (actor.hasIdle) animUrls.unshift(['Idle', `./models/${actor.id}-idle.glb`]);
+    for (const [clipName, url] of animUrls) {
       try {
         const ag = await parseGlbSafe(url);
         if (ag.animations?.[0]) {
@@ -761,6 +797,7 @@ function updateMetersUI() {
   const statusEl = document.getElementById('statusTag');
   if (statusEl) statusEl.textContent = `${slot.time} · ${slot.label}`;
   audio.setVibe(m.partyEnergy, gameState.lightingPreset);
+  skinSystem.setPartyMood?.(m.partyEnergy, gameState.lightingPreset === '11PM_Rager_Night');
   updateChatBadge();
 }
 
@@ -799,6 +836,13 @@ const pongGame = createBeerPongGame({
     completedScenesSet.add('scene_garage_pong');
     try { localStorage.setItem(SCENES_DONE_KEY, JSON.stringify([...completedScenesSet])); } catch {}
     closePong();
+    partyTimeline.addEntry({
+      time: currentNightSlot().time,
+      tag: 'GARAGE PONG',
+      title: cleared ? 'Ran the 6-Cup Garage Table!' : `Garage Beer Pong (${cupsSunk}/6)`,
+      detail: `Best run ${pongBest}/6 at 14431 Stamford Cir.`,
+      color: '#38e8ff',
+    });
     if (cupsSunk >= 2) {
       await sendEvent({actionType: 'beer_pong_challenge', targetId: 'trevor'});
     }
@@ -867,6 +911,13 @@ const djMixer = createDjMixer({
     completedScenesSet.add('scene_dj_booth');
     try { localStorage.setItem(SCENES_DONE_KEY, JSON.stringify([...completedScenesSet])); } catch {}
     closeDj();
+    partyTimeline.addEntry({
+      time: currentNightSlot().time,
+      tag: kelseyTriggered ? 'HOA ALERT' : 'NEON DJ',
+      title: `${trackName} Live DJ Set (${hype}% Hype)`,
+      detail: `Best beat-drop combo ${bestCombo}x on the Living Room booth.`,
+      color: kelseyTriggered ? '#ff3d7f' : '#a98bff',
+    });
     if (kelseyTriggered) {
       await sendEvent({actionType: 'crank_bass', targetId: 'kelsey'});
     } else {
@@ -932,6 +983,11 @@ const CAST_QUIPS = {
   crew_guy1: () => 'Keep cars off Kelsey\'s St. Augustine grass!',
   crew_guy2: () => 'Backyard firepit vibes are undefeated tonight.',
   crew_girl1: () => 'Is Grizzly stealing snacks from the kitchen again?',
+  crew_girl3: () => 'Obsessed with these backyard Edison lights & firepit!',
+  crew_girl4: () => 'Kitchen island drinks ready—who\'s up next?',
+  crew_girl5: () => '2F Balcony view over University Estates is unreal.',
+  crew_girl6: () => 'Living Room bass is shaking the floor—drop that next track!',
+  crew_guy7: () => 'Memory Mall to Cocoa Beach whenever y\'all say go!',
   julia: () => 'Best Friday night at 14431 Stamford Cir all semester!',
 };
 
@@ -1084,6 +1140,13 @@ const sr528Game = createSr528Game({
     completedScenesSet.add('scene_2f_balcony');
     try { localStorage.setItem(SCENES_DONE_KEY, JSON.stringify([...completedScenesSet])); } catch {}
     closeDrive();
+    partyTimeline.addEntry({
+      time: currentNightSlot().time,
+      tag: 'ROAD TRIP',
+      title: `${routeName} in ${carName}`,
+      detail: `Cleared in ${timeSec}s (${stars}★ · ${radarHits} radar pings).`,
+      color: '#ff3d7f',
+    });
     await sendEvent({actionType: 'spontaneous_road_trip', targetId: 'taran'});
     pushChatMessages([
       {sender: 'Taran (Bed 2)', color: '#38e8ff', text: `WE CLEARED ${routeName.toUpperCase()} IN ${timeSec}s IN THE ${carName.toUpperCase()}!! (${stars}★ · ${radarHits} radar pings) 🌅`},
@@ -1168,6 +1231,24 @@ const photoMode = createPhotoMode({
   }),
 });
 
+function callCrewForSnap() {
+  let posed = 0;
+  for (const actor of castActors.values()) {
+    if (!actor.loaded) continue;
+    const dx = player.pos.x - actor.group.position.x;
+    const dz = player.pos.z - actor.group.position.z;
+    const dy = Math.abs(player.pos.y - (actor.group.position.y + 1.5));
+    if (Math.hypot(dx, dz) <= 8.0 && dy < 2.2) {
+      actor.group.rotation.y = Math.atan2(dx, dz);
+      actor.pauseTimer = 6.0;
+      if (actor.actions.Idle) setActorAnim(actor, 'Idle');
+      posed++;
+    }
+  }
+  if (manualMode) renderer.render(scene, camera);
+  return posed;
+}
+
 function takeSnap() {
   closeDrawer();
   closeSceneCard();
@@ -1182,6 +1263,13 @@ function takeSnap() {
   const cmt = document.getElementById('snapComment');
   if (cmt) cmt.textContent = `${snap.comment.author}: "${snap.comment.text}"`;
   pushChatMessages([{sender: snap.comment.author, color: '#f0c24b', text: `📸 [Replied to Dustin's ${snap.room} Snap] ${snap.comment.text}`}]);
+  partyTimeline.addEntry({
+    time: snap.time,
+    tag: 'SNAP 📸',
+    title: `UCF Snap in ${snap.room}`,
+    detail: `${snap.comment.author}: "${snap.comment.text}"`,
+    color: '#f0c24b',
+  });
   snapModal?.classList.add('open');
   return snap;
 }
@@ -1191,6 +1279,11 @@ function closeSnap() {
 }
 document.getElementById('snapClose')?.addEventListener('click', closeSnap);
 document.getElementById('snapKeep')?.addEventListener('click', closeSnap);
+document.getElementById('snapCrewPose')?.addEventListener('click', () => {
+  const n = callCrewForSnap();
+  takeSnap();
+  showToast('Crew Posing! 📸', `${n} cast nearby turned toward the lens & saved an updated Polaroid!`, currentRoomHint(), 'CREW POSE');
+});
 document.getElementById('snapDownload')?.addEventListener('click', () => {
   if (!latestSnap) return;
   const a = document.createElement('a');
@@ -1361,6 +1454,13 @@ function cleanEvidence(evId) {
     gameState.meters.kelseyPatience = Math.min(100, (gameState.meters.kelseyPatience || 82) + ev.kelseyReward);
     gameState.meters.houseHeat = Math.max(0, (gameState.meters.houseHeat || 18) - 6);
     try { localStorage.setItem(STATE_KEY, JSON.stringify(gameState)); } catch {}
+    partyTimeline.addEntry({
+      time: 'Sat 11:12 AM',
+      tag: 'FORENSICS',
+      title: `Cleaned: ${ev.title}`,
+      detail: `+${ev.kelseyReward} Kelsey Trust in ${ev.room}.`,
+      color: '#38e59c',
+    });
     showToast(`Cleaned: ${ev.title}`, `Kelsey appreciates the Saturday reset! (+${ev.kelseyReward} Trust)`, `${ev.room} Spotless`, 'FORENSICS');
   }
   audio.sfxChoice();
@@ -1628,6 +1728,7 @@ function setLighting(key) {
     b.classList.toggle('on', b.dataset.light === applied);
   }
   audio.setVibe(gameState.meters.partyEnergy, applied);
+  skinSystem.setPartyMood?.(gameState.meters.partyEnergy, applied === '11PM_Rager_Night');
   if (apiAvailable) {
     fetch('/api/lighting', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({preset: applied})}).catch(() => {});
   }
@@ -1701,6 +1802,25 @@ function renderDrawer() {
     return;
   }
 
+  if (activeTab === 'timeline') {
+    const items = partyTimeline.getEntries();
+    drawerBody.innerHTML = `
+      <div class="cast-stats" style="margin-bottom:8px;">
+        <b>14431 Stamford Cir · Party Story Timeline (${items.length})</b> — live Friday 7:30 PM → Saturday 11:12 AM highlight feed:
+      </div>
+      ${items.map(it => `
+        <div class="cast-card" style="border-left:3px solid ${escHtml(it.color || '#f0c24b')};">
+          <div class="cast-top">
+            <span class="cast-name">${escHtml(it.title)}</span>
+            <span class="badge" style="color:${escHtml(it.color || '#38e8ff')};">${escHtml(it.time)} · ${escHtml(it.tag)}</span>
+          </div>
+          ${it.detail ? `<div class="cast-stats">${escHtml(it.detail)}</div>` : ''}
+        </div>
+      `).join('')}
+    `;
+    return;
+  }
+
   if (activeTab === 'chat') {
     drawerBody.innerHTML = `
       <div class="cast-stats" style="margin-bottom:8px">
@@ -1747,6 +1867,13 @@ function renderDrawer() {
       gossipEngine.plantRumor({text, sourceId: 'dustin', topic: 'secret', severity: 2});
       const h1 = gossipEngine.propagateHop();
       if (h1?.leakMsg) pushChatMessages([h1.leakMsg]);
+      partyTimeline.addEntry({
+        time: currentNightSlot().time,
+        tag: 'RUMOR 🗣️',
+        title: 'Started House Rumor',
+        detail: `"${text}"`,
+        color: '#ff3d7f',
+      });
       showToast('Rumor Planted 🗣️', `Seeded: "${text}" — watch it spread across the 36-Cast Social Web!`, 'Living Gossip Engine', 'GOSSIP HOP');
       renderDrawer();
     });
@@ -1992,22 +2119,32 @@ function stepFrame(dt) {
     syncCamera();
   }
 
-  // Live 3D Cast poolside stroll & Mixamo animation updates
+  // Live 3D Cast stroll, Living Idle breathing & beat-reactive party groove
+  const partyGrooveOn = gameState.lightingPreset === '11PM_Rager_Night' || reactive.bass > 0.30;
   for (const actor of castActors.values()) {
     if (!actor.loaded || !actor.mixer) continue;
-    if (actor.strolling && actor.activeAnim === 'Walk') {
+    if (actor.strolling && (actor.activeAnim === 'Walk' || actor.activeAnim === 'Idle')) {
       const tw = actor.waypointsVec[actor.wpIndex];
       const to = tw.clone().sub(actor.group.position);
       to.y = 0;
       const d = to.length();
       if (actor.pauseTimer > 0) {
         actor.pauseTimer -= dt;
+        if (actor.actions.Idle) {
+          if (actor.activeAnim !== 'Idle') setActorAnim(actor, 'Idle');
+          actor.mixer.update(dt);
+        } else if (actor.model && actor.baseScale) {
+          actor.model.scale.y = actor.baseScale * (1 + Math.sin(elapsed * 2.1 + actor.phase * 6) * 0.008);
+        }
       } else if (d < 0.35) {
         actor.wpIndex = (actor.wpIndex + 1) % actor.waypointsVec.length;
         actor.pauseTimer = 3.2;
+        if (actor.actions.Idle && actor.activeAnim !== 'Idle') setActorAnim(actor, 'Idle');
       } else {
+        if (actor.activeAnim !== 'Walk' && actor.actions.Walk) setActorAnim(actor, 'Walk');
+        if (actor.model && actor.baseScale) actor.model.scale.y = actor.baseScale;
         to.normalize();
-        actor.group.position.addScaledVector(to, 0.98 * dt);
+        actor.group.position.addScaledVector(to, (actor.walkSpeed || 0.98) * dt);
         const gy = Math.atan2(to.x, to.z);
         let diff = gy - actor.group.rotation.y;
         while (diff > Math.PI) diff -= Math.PI * 2;
@@ -2017,6 +2154,14 @@ function stepFrame(dt) {
       }
     } else if (actor.activeAnim !== 'Rest') {
       actor.mixer.update(dt);
+    }
+    if (actor.model) {
+      const inPartyZone = actor.group.position.z < 2 && actor.group.position.z > -15 && actor.group.position.y < 3;
+      if (partyGrooveOn && inPartyZone) {
+        actor.model.position.y = actor.baseY + Math.abs(Math.sin(elapsed * 6.8 + actor.phase * 7)) * (0.018 + reactive.bass * 0.032);
+      } else {
+        actor.model.position.y = actor.baseY;
+      }
     }
   }
 
@@ -2154,6 +2299,8 @@ window.__kh = {
   demoDriveSunset: routeId => sr528Game.demoSunsetCruiseForQa(routeId),
   takeSnap,
   closeSnap,
+  callCrewForSnap,
+  timelineCount: () => partyTimeline.getEntries().length,
   openSocialWeb(focusId = 'melanie') {
     window.__khSelectedWebId = focusId;
     castFilter = 'web';
@@ -2163,7 +2310,17 @@ window.__kh = {
   exitMorningAfter,
   inspectEvidence,
   cleanEvidence,
-  plantRumor: (text, sourceId = 'dustin') => gossipEngine.plantRumor({text, sourceId, severity: 2}),
+  plantRumor: (text, sourceId = 'dustin') => {
+    const r = gossipEngine.plantRumor({text, sourceId, severity: 2});
+    partyTimeline.addEntry({
+      time: currentNightSlot().time,
+      tag: 'RUMOR 🗣️',
+      title: 'Started House Rumor',
+      detail: `"${text}"`,
+      color: '#ff3d7f',
+    });
+    return r;
+  },
   tickGossip: (steps = 3) => {
     const hops = [];
     for (let i = 0; i < steps; i++) {

@@ -83,10 +83,12 @@
   <div class="row" id="ctrlRow">
     <button class="btn cyan active" data-cam="face">Face</button>
     <button class="btn cyan" data-cam="bust">Bust</button>
+    <button class="btn cyan" data-cam="curve">3/4 Figure</button>
     <button class="btn cyan" data-cam="full">Full</button>
     <button class="btn cyan" data-cam="side">Side</button>
     <button class="btn cyan" data-cam="back">Back</button>
     <button class="btn" data-anim="Rest">A-Pose</button>
+    <button class="btn" data-anim="Idle">Idle</button>
     <button class="btn active" data-anim="Walk">Walk</button>
     <button class="btn" data-anim="Run">Run</button>
     <button class="btn active" data-env="studio">Studio</button>
@@ -114,6 +116,12 @@ const CAST = [
   {id: 'crew_guy6', label: 'Guy #6 (80K HQ)', sub: 'Wave 2 · Slate Tee + Twill Shorts · 80K Hero', glb: './models/crew_guy6.glb', walk: './models/crew_guy6-walk.glb', run: './models/crew_guy6-run.glb', height: 1.82, human: true},
   {id: 'crew_girl1', label: 'Girl #1 (80K HQ)', sub: 'Wave 1 · UCF Party Fit · 80K Hero · 4K PBR', glb: './models/crew_girl1.glb', walk: './models/crew_girl1-walk.glb', run: './models/crew_girl1-run.glb', height: 1.66, human: true},
   {id: 'crew_girl2', label: 'Girl #2 (80K HQ)', sub: 'Wave 2 · Cream Halter + Cutoffs · 80K Hero', glb: './models/crew_girl2.glb', walk: './models/crew_girl2-walk.glb', run: './models/crew_girl2-run.glb', height: 1.65, human: true},
+  {id: 'crew_girl3', label: 'Girl #3 · Blonde Curvy (Tripo)', sub: 'Wave 3 · Hourglass · Tripo H3.5 Extreme 8K', glb: './models/crew_girl3.glb', idle: './models/crew_girl3-idle.glb', walk: './models/crew_girl3-walk.glb', run: './models/crew_girl3-run.glb', height: 1.69, rotY: -Math.PI / 2, human: true},
+  {id: 'crew_girl4', label: 'Girl #4 · Latina Curls (Tripo)', sub: 'Wave 3 · Pear-Curvy · Tripo H3.5 Extreme 8K', glb: './models/crew_girl4.glb', idle: './models/crew_girl4-idle.glb', walk: './models/crew_girl4-walk.glb', run: './models/crew_girl4-run.glb', height: 1.63, rotY: -Math.PI / 2, human: true},
+  {id: 'crew_girl5', label: 'Girl #5 · Auburn Athlete (Tripo)', sub: 'Wave 3 · Athletic-Curvy · Tripo H3.5 Extreme 8K', glb: './models/crew_girl5.glb', idle: './models/crew_girl5-idle.glb', walk: './models/crew_girl5-walk.glb', run: './models/crew_girl5-run.glb', height: 1.75, rotY: -Math.PI / 2, human: true},
+  {id: 'crew_girl6', label: 'Girl #6 · Braids Hourglass (Tripo)', sub: 'Wave 3 · Full Curvy · Tripo H3.5 Extreme 8K', glb: './models/crew_girl6.glb', idle: './models/crew_girl6-idle.glb', walk: './models/crew_girl6-walk.glb', run: './models/crew_girl6-run.glb', height: 1.67, rotY: -Math.PI / 2, human: true},
+  {id: 'crew_guy7', label: 'Guy #7 · UCF Surfer Athlete (Tripo)', sub: 'Wave 3 · 6\'3" V-Taper · Tripo H3.5 Extreme 8K', glb: './models/crew_guy7.glb', idle: './models/crew_guy7-idle.glb', walk: './models/crew_guy7-walk.glb', run: './models/crew_guy7-run.glb', height: 1.91, rotY: -Math.PI / 2, human: true},
+  {id: 'crew_girl3_meshy', label: 'Girl #3 · Meshy (Compare)', sub: 'Shootout Compare · Meshy-7.5 4K+8K', glb: './models/crew_girl3_meshy.glb', walk: './models/crew_girl3_meshy-walk.glb', run: './models/crew_girl3_meshy-run.glb', height: 1.69, human: true},
   {id: 'sister_a', label: 'Sister A (80K HQ)', sub: 'Wave 1 · UCF Party Fit · 80K Hero · 4K PBR', glb: './models/sister_a.glb', walk: './models/sister_a-walk.glb', run: './models/sister_a-run.glb', height: 1.62, human: true},
   {id: 'sister_b', label: 'Sister B (80K HQ)', sub: 'Wave 1 · UCF Party Fit · 80K Hero · 4K PBR', glb: './models/sister_b.glb', walk: './models/sister_b-walk.glb', run: './models/sister_b-run.glb', height: 1.66, human: true},
   {id: 'julia', label: 'Julia', sub: 'Main Crew · Poolside · 4K PBR', glb: './models/julia.glb', walk: './models/julia-walk.glb', run: './models/julia-run.glb', height: 1.68, human: true},
@@ -265,6 +273,7 @@ function setCamPreset(name) {
   } : {
     face: {target: [0, h * 0.905, 0.03], theta: 0.10, phi: 1.48, radius: 0.60},
     bust: {target: [0, h * 0.78, 0.02], theta: 0.32, phi: 1.46, radius: 1.18},
+    curve: {target: [0, h * 0.54, 0], theta: 0.58, phi: 1.47, radius: 2.85},
     full: {target: [0, h * 0.52, 0], theta: 0.14, phi: 1.48, radius: 3.15},
     side: {target: [0, h * 0.54, 0], theta: Math.PI / 2, phi: 1.49, radius: 2.95},
     back: {target: [0, h * 0.54, 0], theta: Math.PI, phi: 1.49, radius: 3.05},
@@ -357,6 +366,7 @@ async function loadCharacter(id) {
         }
       }
     });
+    if (entry.rotY) model.rotation.y = entry.rotY;
     const box = new THREE.Box3().setFromObject(model);
     const sz = box.getSize(new THREE.Vector3());
     const scale = entry.height / Math.max(sz.y, 0.01);
@@ -365,7 +375,7 @@ async function loadCharacter(id) {
     model.position.set(-(box2.min.x + box2.max.x) / 2, -box2.min.y, -(box2.min.z + box2.max.z) / 2);
 
     const clips = {};
-    for (const [k, u] of [['Walk', entry.walk], ['Run', entry.run]]) {
+    for (const [k, u] of [['Idle', entry.idle], ['Walk', entry.walk], ['Run', entry.run]]) {
       if (!u) continue;
       try {
         const ag = await parseGlbSafe(u);

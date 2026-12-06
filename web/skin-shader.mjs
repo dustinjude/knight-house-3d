@@ -74,6 +74,7 @@ export function createSkinSystem(renderer) {
     uSkinEnabled: {value: 1.0},
     uSkinSSS: {value: 1.08},
     uSkinSheen: {value: 0.17},
+    uPartySheen: {value: 0.0},
     uPoreStrength: {value: 0.30},
     uPoreScale: {value: 48.0},
     uPoreMap: {value: makeSkinPoreTexture()},
@@ -115,6 +116,7 @@ export function createSkinSystem(renderer) {
         uniform float uSkinEnabled;
         uniform float uSkinSSS;
         uniform float uSkinSheen;
+        uniform float uPartySheen;
         uniform float uPoreStrength;
         uniform float uPoreScale;
         uniform sampler2D uPoreMap;
@@ -122,12 +124,12 @@ export function createSkinSystem(renderer) {
           float maxC = max(linRgb.r, max(linRgb.g, linRgb.b));
           float minC = min(linRgb.r, min(linRgb.g, linRgb.b));
           float sat = (maxC - minC) / max(maxC, 0.001);
-          float warmRG = smoothstep(0.015, 0.095, linRgb.r - linRgb.g);
-          float warmGB = smoothstep(-0.005, 0.055, linRgb.g - linRgb.b);
-          float warmRB = smoothstep(0.05, 0.20, linRgb.r - linRgb.b);
-          float notDark = smoothstep(0.035, 0.13, maxC);
+          float warmRG = smoothstep(0.008, 0.070, linRgb.r - linRgb.g);
+          float warmGB = smoothstep(-0.005, 0.042, linRgb.g - linRgb.b);
+          float warmRB = smoothstep(0.022, 0.14, linRgb.r - linRgb.b);
+          float notDark = smoothstep(0.014, 0.08, maxC);
           float notWhite = 1.0 - smoothstep(0.80, 0.96, minC);
-          float satOk = smoothstep(0.14, 0.32, sat) * (1.0 - smoothstep(0.80, 0.95, sat));
+          float satOk = smoothstep(0.14, 0.30, sat) * (1.0 - smoothstep(0.82, 0.96, sat));
           return clamp(warmRG * warmGB * warmRB * notDark * notWhite * satOk, 0.0, 1.0);
         }`
       );
@@ -158,13 +160,16 @@ export function createSkinSystem(renderer) {
         float khSkin = khSkinMask(diffuseColor.rgb);
         float khSkinActive = khSkin * step(0.5, uSkinEnabled);
         #ifdef CLEARCOAT
-          material.clearcoat = uSkinSheen * khSkinActive;
-          material.clearcoatRoughness = mix(0.62, 0.44, khSkinActive);
+          material.clearcoat = (uSkinSheen + uPartySheen * 0.16) * khSkinActive;
+          material.clearcoatRoughness = mix(0.62, mix(0.44, 0.32, uPartySheen), khSkinActive);
         #endif
         if (khSkinActive > 0.01) {
-          // Enforce natural matte-velvet epidermis roughness floor so Meshy smooth spots never look waxy/plastic
+          // Enforce natural matte-velvet epidermis roughness floor so smooth spots never look waxy/plastic
           float targetRough = clamp(max(material.specularRoughness, 0.48), 0.48, 0.68);
           material.specularRoughness = mix(material.specularRoughness, targetRough, khSkinActive * 0.78);
+        } else if (uSkinEnabled > 0.5 && metalnessFactor < 0.25 && material.specularRoughness < 0.58) {
+          // Keep non-metallic clothing fabric authentic matte weave instead of vinyl gloss (preserves gold jewelry)
+          material.specularRoughness = mix(material.specularRoughness, 0.66, 0.68);
         }`
       );
       shader.fragmentShader = shader.fragmentShader.replace(
@@ -195,7 +200,7 @@ export function createSkinSystem(renderer) {
         }`
       );
     };
-    pm.customProgramCacheKey = () => 'knight-house-skin-pbr-v1';
+    pm.customProgramCacheKey = () => 'knight-house-skin-pbr-v2';
     return pm;
   }
 
@@ -204,6 +209,10 @@ export function createSkinSystem(renderer) {
     upgradeToSkinMaterial,
     setEnabled(on) {
       skinUniforms.uSkinEnabled.value = on ? 1.0 : 0.0;
+    },
+    setPartyMood(partyEnergy = 42, isNight = false) {
+      const hype = Math.max(0, Math.min(1, (partyEnergy - 55) / 45));
+      skinUniforms.uPartySheen.value = isNight ? hype * 0.9 : hype * 0.4;
     },
   };
 }
