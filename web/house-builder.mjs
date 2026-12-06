@@ -112,10 +112,11 @@ export const ROOM_WAYPOINTS = {
   kitchen: {label: 'Kitchen & Nook', pos: [2.4, 1.75, -5.0], look: [4.2, 1.15, 0.8], cutaway: 0},
   living: {label: 'Main Living Rm', pos: [-0.6, 1.75, -0.4], look: [-2.2, 1.25, -5.2], cutaway: 0},
   foyer: {label: 'Entry & Stairs', pos: [-3.2, 1.75, 5.9], look: [-0.8, 2.2, 0.8], cutaway: 0},
-  kelsey: {label: '2F Master · Kelsey', pos: [-3.2, 5.0, -0.8], look: [-6.8, 4.4, -3.6], cutaway: 0},
-  dustin: {label: '2F Bed 3 · Dustin', pos: [2.7, 5.0, -0.6], look: [4.8, 4.3, -3.8], cutaway: 0},
+  kelsey: {label: '2F Master · Kelsey', pos: [-4.4, 5.0, -0.4], look: [-7.2, 4.4, -3.2], cutaway: 0},
+  movie: {label: '2F Movie Room', pos: [-2.3, 5.0, -1.2], look: [-2.3, 4.7, -5.2], cutaway: 0},
+  dustin: {label: '2F Corner · Dustin', pos: [2.7, 5.0, -1.2], look: [5.0, 4.3, -3.8], cutaway: 0},
   garage: {label: '3-Car Garage', pos: [17.8, 2.4, 9.2], look: [9.5, 2.2, 2.8], cutaway: 0},
-  floor2: {label: '2F Cutaway', pos: [2.0, 21.5, 17.0], look: [-0.5, 3.6, -0.5], cutaway: 1},
+  floor2: {label: '2F Cutaway', pos: [1.8, 21.8, 16.5], look: [-0.5, 3.6, 0.2], cutaway: 1},
   drone: {label: '1F Cutaway', pos: [1.8, 22.8, 16.5], look: [0.5, 0.5, -0.2], cutaway: 2},
 };
 
@@ -1038,31 +1039,42 @@ export function buildKnightHouseScene(scene, renderer) {
   floor1Group.add(pongTop);
 
   // =========================================================================
-  // 4. FLOOR 2 SLAB, 5 UPSTAIRS BEDROOMS + 2 BATHS + HUGE UPSTAIRS BALCONY!
+  // 4. FLOOR 2 — EXACT LEFT-TO-RIGHT LAYOUT FROM DUSTIN:
+  //    Up stairs to the left: Master Suite -> Movie Room w/ Projector -> Bedroom ->
+  //    Corner Bedroom -> Hall Bathroom -> Bedroom -> Front Corner Bedroom,
+  //    with the entire opposite front/center side OPEN TO DOWNSTAIRS!
   // =========================================================================
-  // Floor 2 Structural Floor Slab (leaving open 2-story Foyer atrium cutout at x=-3.8..1.2, z=2.6..6.6)
-  const f2WestSlab = tag(new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.22, 12.6), woodFloorMat), 'Floor 2 Master Slab');
-  f2WestSlab.position.set(-6.1, Y2 - 0.11, 0.7);
-  f2WestSlab.receiveShadow = true;
-  floor2Group.add(f2WestSlab);
+  // Floor 2 Slabs wrapping around the wide open-to-downstairs atrium (open at x=-3.8..+1.8, z=+1.6..+6.8)
+  const f2MasterSlab = tag(new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.22, 12.6), woodFloorMat), 'Floor 2 Master Slab');
+  f2MasterSlab.position.set(-6.1, Y2 - 0.11, 0.7);
+  f2MasterSlab.receiveShadow = true;
+  floor2Group.add(f2MasterSlab);
 
-  const f2RearSlab = tag(new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.22, 8.2), carpetMat), 'Floor 2 Bedrooms Slab');
-  f2RearSlab.position.set(1.2, Y2 - 0.11, -1.5);
+  const f2RearSlab = tag(new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.22, 7.2), carpetMat), 'Floor 2 Rear Wing & Catwalk Slab');
+  f2RearSlab.position.set(1.2, Y2 - 0.11, -1.9);
   f2RearSlab.receiveShadow = true;
   floor2Group.add(f2RearSlab);
 
-  const f2FrontEastSlab = tag(new THREE.Mesh(new THREE.BoxGeometry(5.0, 0.22, 4.6), carpetMat), 'Floor 2 Bed 2 Slab');
-  f2FrontEastSlab.position.set(3.8, Y2 - 0.11, 4.7);
-  f2FrontEastSlab.receiveShadow = true;
-  floor2Group.add(f2FrontEastSlab);
+  const f2EastSlab = tag(new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.22, 5.4), carpetMat), 'Floor 2 East Wing Slab');
+  f2EastSlab.position.set(4.0, Y2 - 0.11, 4.2);
+  f2EastSlab.receiveShadow = true;
+  floor2Group.add(f2EastSlab);
 
-  // Catwalk railing overlooking 2-Story Entry Foyer
-  const catRail = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.07, 0.08), mahoganyMat);
-  catRail.position.set(-1.2, Y2 + 0.96, 2.55);
-  floor2Group.add(catRail);
-  for (let bx = -3.6; bx <= 1.2; bx += 0.48) {
+  // L-Shaped Open Catwalk Railing overlooking the 2-Story Open-to-Downstairs Atrium!
+  const catRailH = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.07, 0.08), mahoganyMat);
+  catRailH.position.set(-1.0, Y2 + 0.96, 1.65);
+  floor2Group.add(catRailH);
+  for (let bx = -3.7; bx <= 1.75; bx += 0.45) {
     const bal = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.95, 6), darkMetalMat);
-    bal.position.set(bx, Y2 + 0.48, 2.55);
+    bal.position.set(bx, Y2 + 0.48, 1.65);
+    floor2Group.add(bal);
+  }
+  const catRailV = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.07, 5.1), mahoganyMat);
+  catRailV.position.set(1.75, Y2 + 0.96, 4.2);
+  floor2Group.add(catRailV);
+  for (let bz = 1.8; bz <= 6.6; bz += 0.48) {
+    const bal = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.95, 6), darkMetalMat);
+    bal.position.set(1.75, Y2 + 0.48, bz);
     floor2Group.add(bal);
   }
 
@@ -1070,7 +1082,7 @@ export function buildKnightHouseScene(scene, renderer) {
   addWallTo(floor2Group, -8.5, Y2, 0.7, 0.28, 12.6, 'West Stucco Wall (2F)', stuccoMat, H2);
   addWallTo(floor2Group, 6.3, Y2, 0.7, 0.28, 12.6, 'East Stucco Wall (2F)', stuccoMat, H2);
   addWallTo(floor2Group, -1.1, Y2, 6.9, 15.0, 0.28, 'Front Stucco Wall (2F)', stuccoMat, H2);
-  // Rear wall (2F) with glass doors opening directly onto the HUGE Upstairs Balcony!
+  // Rear wall (2F) with glass doors opening out to the HUGE Upstairs Balcony
   addWallTo(floor2Group, -6.9, Y2, -5.5, 3.4, 0.28, 'Rear Wall West (2F)', stuccoMat, H2);
   addWallTo(floor2Group, 4.8, Y2, -5.5, 3.2, 0.28, 'Rear Wall East (2F)', stuccoMat, H2);
   addWallTo(floor2Group, -1.1, Y2 + 2.45, -5.5, 8.6, 0.28, 'Balcony Slider Header (2F)', stuccoMat, 0.72);
@@ -1080,26 +1092,28 @@ export function buildKnightHouseScene(scene, renderer) {
     floor2Group.add(bDoor);
   }
 
-  // Floor 2 Front & Side Windows (including grand arched foyer transom window!)
-  addWindowTo(floor2Group, -6.2, Y2 + 1.65, 6.92, 2.1, 1.55, 0, '2F Master Bath Window');
-  addWindowTo(floor2Group, -1.6, Y2 + 1.80, 6.92, 2.4, 1.95, 0, '2F Foyer Grand Window');
-  addWindowTo(floor2Group, 3.4, Y2 + 1.65, 6.92, 2.1, 1.55, 0, '2F Bed 2 Front Window');
+  // Floor 2 Windows (matching front facade + east/west sides)
+  addWindowTo(floor2Group, -6.5, Y2 + 1.65, 6.92, 2.0, 1.55, 0, '2F Master Bath Front Window');
+  addWindowTo(floor2Group, -3.4, Y2 + 1.80, 6.92, 2.2, 1.95, 0, '2F Open Atrium Grand Window');
+  addWindowTo(floor2Group, 0.1, Y2 + 1.80, 6.92, 2.1, 1.85, 0, '2F Open Atrium East Window');
+  addWindowTo(floor2Group, 4.3, Y2 + 1.65, 6.92, 2.0, 1.55, 0, '2F Front Corner Bedroom Window');
   addWindowTo(floor2Group, -8.52, Y2 + 1.65, -2.0, 1.9, 1.55, Math.PI / 2, '2F Master West Window');
-  addWindowTo(floor2Group, 6.32, Y2 + 1.65, -2.2, 1.8, 1.50, Math.PI / 2, '2F Bed 3 East Window');
+  addWindowTo(floor2Group, 6.32, Y2 + 1.65, -3.0, 1.8, 1.50, Math.PI / 2, '2F Corner Bedroom East Window');
+  addWindowTo(floor2Group, 6.32, Y2 + 1.65, 2.8, 1.6, 1.45, Math.PI / 2, '2F Mid-East Bedroom Window');
 
-  // --- Floor 2 Interior Walls & 5 Upstairs Bedrooms + Remodeled Dual-Head Master Bath ---
-  // Bed 1 · Kelsey's Primary Suite (x = -8.4..-2.4, z = -5.4..1.8) + Master Bath (z = 1.8..6.8)
-  addWallTo(floor2Group, -2.4, Y2, -1.8, 0.18, 7.2, 'Master Suite East Wall', interiorWallMat, H2);
-  addWallTo(floor2Group, -5.8, Y2, 1.8, 5.2, 0.18, 'Master Bath Partition', interiorWallMat, H2);
-  addBedTo(floor2Group, -6.2, Y2, -2.2, 'Bed 1 · Kelsey (Primary Suite)', 0xd9a84e, Math.PI / 2, true);
-  addRoomSignTo(floor2Group, -5.6, Y2 + 2.35, -5.25, 'BED 1 · KELSEY', '2F PRIMARY SUITE · OWNER', 0);
+  // 1) MASTER BEDROOM (Up stairs to the LEFT: x = -8.4..-3.8, z = -5.4..+6.8)
+  addWallTo(floor2Group, -3.8, Y2, -1.6, 0.18, 7.6, 'Master Suite East Wall', interiorWallMat, H2);
+  addWallTo(floor2Group, -3.8, Y2, 4.4, 0.18, 4.8, 'Master Bath Atrium Wall', interiorWallMat, H2);
+  addWallTo(floor2Group, -6.1, Y2, 1.8, 4.6, 0.18, 'Master Bath Partition', interiorWallMat, H2);
+  addBedTo(floor2Group, -6.4, Y2, -2.2, 'Bed 1 · Kelsey (Master Suite)', 0xd9a84e, Math.PI / 2, true);
+  addRoomSignTo(floor2Group, -6.1, Y2 + 2.35, -5.25, 'MASTER · KELSEY', 'UP STAIRS LEFT · SUITE', 0);
 
-  // Remodeled Master Bath: Dual-Sink Granite Vanity + Huge Glass Dual-Head Tiled Walk-in Shower!
-  const masterVanity = tag(new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.90, 0.65), cabinetMat), 'Master Dual-Sink Granite Vanity');
-  masterVanity.position.set(-6.6, Y2 + 0.45, 2.25);
+  // Remodeled Master Bath (front-left of Master: dual-sink granite vanity + dual-head glass tiled shower!)
+  const masterVanity = tag(new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.90, 0.65), cabinetMat), 'Master Dual-Sink Granite Vanity');
+  masterVanity.position.set(-6.5, Y2 + 0.45, 2.25);
   floor2Group.add(masterVanity);
-  const masterVanityTop = new THREE.Mesh(new THREE.BoxGeometry(2.68, 0.08, 0.72), graniteMat);
-  masterVanityTop.position.set(-6.6, Y2 + 0.92, 2.25);
+  const masterVanityTop = new THREE.Mesh(new THREE.BoxGeometry(2.58, 0.08, 0.72), graniteMat);
+  masterVanityTop.position.set(-6.5, Y2 + 0.92, 2.25);
   floor2Group.add(masterVanityTop);
   const showerGlass = tag(new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.25, 2.35), glassMat), 'Dual-Head Tiled Walk-In Shower');
   showerGlass.position.set(-5.8, Y2 + 1.15, 5.4);
@@ -1108,23 +1122,77 @@ export function buildKnightHouseScene(scene, renderer) {
   showerTile.position.set(-7.1, Y2 + 0.04, 5.4);
   floor2Group.add(showerTile);
 
-  // Bed 3 · Dustin (Player Room: x = 2.0..6.2, z = -5.4..1.4)
-  addWallTo(floor2Group, 2.0, Y2, -2.0, 0.18, 6.8, 'Dustin Room West Wall', interiorWallMat, H2);
-  addWallTo(floor2Group, 4.1, Y2, 1.4, 4.2, 0.18, 'Dustin-Taran Partition', interiorWallMat, H2);
-  addBedTo(floor2Group, 4.6, Y2, -2.8, 'Bed 3 · Dustin (You)', 0x2c6fb8, -Math.PI / 2, false);
-  addRoomSignTo(floor2Group, 4.2, Y2 + 2.35, -5.25, 'BED 3 · DUSTIN', '2F YOUR ROOM · BALCONY', 0);
+  // 2) MOVIE ROOM WITH PROJECTOR SETUP (x = -3.8..-0.7, z = -5.4..-0.6)
+  addWallTo(floor2Group, -0.7, Y2, -3.0, 0.18, 4.8, 'Movie Room East Wall', interiorWallMat, H2);
+  addWallTo(floor2Group, -2.6, Y2, -0.6, 2.2, 0.18, 'Movie Room Hall Wall', interiorWallMat, H2);
+  // Darkened theater rug + 120" Projector Screen + Ceiling Projector + Theater Recliner Couch!
+  const movieRug = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.03, 3.6), new THREE.MeshStandardMaterial({color: 0x1e222b, roughness: 0.95}));
+  movieRug.position.set(-2.25, Y2 + 0.02, -3.1);
+  floor2Group.add(movieRug);
+  const screenFrame = new THREE.Mesh(new THREE.BoxGeometry(2.45, 1.48, 0.06), darkMetalMat);
+  screenFrame.position.set(-2.25, Y2 + 1.55, -5.25);
+  floor2Group.add(screenFrame);
+  const projScreen = tag(
+    new THREE.Mesh(
+      new THREE.PlaneGeometry(2.30, 1.32),
+      new THREE.MeshBasicMaterial({map: makeSignTex('MOVIE ROOM', '120" PROJECTOR · UCF NIGHTS', '#0c1324', '#38e8ff')}),
+    ),
+    'Movie Room 120" Projector Screen',
+  );
+  projScreen.position.set(-2.25, Y2 + 1.55, -5.20);
+  floor2Group.add(projScreen);
+  // Ceiling-mounted Projector + subtle blue lens glow
+  const projector = tag(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.36), darkMetalMat), 'Ceiling Movie Projector');
+  projector.position.set(-2.25, Y2 + 2.85, -1.65);
+  floor2Group.add(projector);
+  const projLens = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.05, 0.05, 0.08, 10).rotateX(Math.PI / 2),
+    new THREE.MeshStandardMaterial({color: 0x8be9ff, emissive: 0x38e8ff, emissiveIntensity: 2.2}),
+  );
+  projLens.position.set(-2.25, Y2 + 2.84, -1.85);
+  floor2Group.add(projLens);
+  const theaterCouch = tag(new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.78, 0.98), new THREE.MeshStandardMaterial({color: 0x262930, roughness: 0.85})), 'Movie Room Theater Couch');
+  theaterCouch.position.set(-2.25, Y2 + 0.40, -1.95);
+  theaterCouch.castShadow = true;
+  floor2Group.add(theaterCouch);
 
-  // Bed 2 · Taran (Front-Right: x = 2.0..6.2, z = 1.4..6.8)
-  addWallTo(floor2Group, 2.0, Y2, 4.4, 0.18, 4.8, 'Taran Room West Wall', interiorWallMat, H2);
-  addBedTo(floor2Group, 4.5, Y2, 4.5, 'Bed 2 · Taran', 0x3b8c6e, -Math.PI / 2, false);
-  addRoomSignTo(floor2Group, 4.2, Y2 + 2.35, 6.65, 'BED 2 · TARAN', '2F FRONT EAST', Math.PI);
+  // 3) REAR BEDROOM (x = -0.7..+2.3, z = -5.4..-0.6) — Bed 4 · Roddy
+  addWallTo(floor2Group, 2.3, Y2, -3.0, 0.18, 4.8, 'Bed 4-Corner Partition', interiorWallMat, H2);
+  addWallTo(floor2Group, 0.5, Y2, -0.6, 2.2, 0.18, 'Bed 4 Hall Wall', interiorWallMat, H2);
+  addBedTo(floor2Group, 0.8, Y2, -3.4, 'Bed 4 · Roddy (2F Rear)', 0x8c3b55, 0, false);
+  addRoomSignTo(floor2Group, 0.8, Y2 + 2.35, -5.25, 'BED 4 · RODDY', '2F REAR BEDROOM', 0);
 
-  // Bed 4 · Roddy (Rear Center Media Room: x = -2.4..2.0, z = -5.4..-0.8)
-  addBedTo(floor2Group, -0.2, Y2, -2.6, 'Bed 4 · Roddy (Media Room)', 0x8c3b55, 0, false);
-  addRoomSignTo(floor2Group, -0.2, Y2 + 2.35, -5.25, 'BED 4 · RODDY', '2F MEDIA ROOM', 0);
+  // 4) REAR-RIGHT CORNER BEDROOM (x = +2.3..+6.2, z = -5.4..-0.8) — Bed 3 · Dustin (Your Room!)
+  addWallTo(floor2Group, 4.3, Y2, -0.8, 3.9, 0.18, 'Corner Bed-Bath Wall', interiorWallMat, H2);
+  addBedTo(floor2Group, 4.7, Y2, -3.2, 'Bed 3 · Dustin (2F Corner)', 0x2c6fb8, -Math.PI / 2, false);
+  addRoomSignTo(floor2Group, 4.3, Y2 + 2.35, -5.25, 'BED 3 · DUSTIN', '2F CORNER BEDROOM', 0);
 
-  // Bed 5 · Trevor (Library / Loft Alcove: x = -2.4..2.0, z = 0.0..2.2)
-  addRoomSignTo(floor2Group, -0.2, Y2 + 2.35, 2.35, 'BED 5 · TREVOR', '2F LIBRARY / LOFT', Math.PI);
+  // 5) UPSTAIRS HALL BATHROOM (x = +3.1..+6.2, z = -0.8..+1.5)
+  addWallTo(floor2Group, 3.1, Y2, 0.5, 0.18, 1.9, '2F Hall Bath West Wall', interiorWallMat, H2);
+  addWallTo(floor2Group, 4.7, Y2, 1.5, 3.1, 0.18, '2F Hall Bath South Wall', interiorWallMat, H2);
+  const bath2Tile = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.05, 2.2), tileFloorMat);
+  bath2Tile.position.set(4.65, Y2 + 0.03, 0.35);
+  floor2Group.add(bath2Tile);
+  const bath2Vanity = tag(new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.88, 1.45), cabinetMat), '2F Hall Bath Vanity');
+  bath2Vanity.position.set(5.85, Y2 + 0.45, 0.45);
+  floor2Group.add(bath2Vanity);
+  const bath2Top = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.07, 1.50), graniteMat);
+  bath2Top.position.set(5.85, Y2 + 0.91, 0.45);
+  floor2Group.add(bath2Top);
+  const bath2Tub = tag(new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.56, 0.82), cabinetMat), '2F Hall Bath Tub/Shower');
+  bath2Tub.position.set(4.2, Y2 + 0.28, -0.30);
+  floor2Group.add(bath2Tub);
+
+  // 6) MID-EAST BEDROOM (x = +2.8..+6.2, z = +1.5..+4.1) — Bed 5 · Trevor
+  addWallTo(floor2Group, 2.8, Y2, 2.9, 0.18, 2.0, 'Bed 5 Hall Wall', interiorWallMat, H2);
+  addWallTo(floor2Group, 4.5, Y2, 4.1, 3.4, 0.18, 'Bed 5-FrontCorner Wall', interiorWallMat, H2);
+  addBedTo(floor2Group, 4.8, Y2, 2.8, 'Bed 5 · Trevor (2F Mid-East)', 0x7a5c9e, -Math.PI / 2, false);
+  addRoomSignTo(floor2Group, 6.08, Y2 + 2.35, 2.8, 'BED 5 · TREVOR', '2F EAST BEDROOM', -Math.PI / 2);
+
+  // 7) FRONT-RIGHT CORNER BEDROOM (x = +2.8..+6.2, z = +4.1..+6.8) — Bed 2 · Taran
+  addWallTo(floor2Group, 2.8, Y2, 5.6, 0.18, 2.2, 'Bed 2 Hall Wall', interiorWallMat, H2);
+  addBedTo(floor2Group, 4.8, Y2, 5.4, 'Bed 2 · Taran (2F Front Corner)', 0x3b8c6e, -Math.PI / 2, false);
+  addRoomSignTo(floor2Group, 4.5, Y2 + 2.35, 6.65, 'BED 2 · TARAN', '2F FRONT CORNER', Math.PI);
 
   // =========================================================================
   // 5. SCREENED LANAI (1F) + HUGE UPSTAIRS BALCONY (2F) + WOODED BACKYARD!
