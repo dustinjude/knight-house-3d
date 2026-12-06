@@ -76,21 +76,21 @@ const grizzly = {
   loaded: false,
   modelStats: null,
   waypoints: [
-    new THREE.Vector3(-2.1, 0.14, -1.6), // Living room rug
-    new THREE.Vector3(2.4, 0.14, -0.4),  // Kitchen island
-    new THREE.Vector3(0.4, 0.14, -7.8),  // Patio slider
-    new THREE.Vector3(-6.2, 0.14, -11.8),// Pool deck west
-    new THREE.Vector3(5.4, 0.14, -14.8), // Firepit area
-    new THREE.Vector3(6.4, 0.14, -8.2),  // Pool deck east
+    new THREE.Vector3(-4.2, 0.19, -2.0), // Family room rug
+    new THREE.Vector3(1.8, 0.19, -2.1),  // Granite kitchen island
+    new THREE.Vector3(-0.8, 0.18, -8.2), // Screened lanai
+    new THREE.Vector3(-4.8, 0.10, -12.0),// Backyard patio west
+    new THREE.Vector3(2.8, 0.10, -14.2), // Backyard patio east
+    new THREE.Vector3(-1.2, 0.10, -13.2),// Backyard center
   ],
-  wpIndex: 2,
+  wpIndex: 3,
   speed: 1.15,
   pauseTimer: 0,
   zoomieTimer: 0,
 };
 grizzly.group.name = 'Grizzly (House Dog)';
-grizzly.group.position.set(0.1, 0.14, -15.3);
-grizzly.group.rotation.y = Math.PI - 0.35;
+grizzly.group.position.set(-1.6, 0.10, -14.8);
+grizzly.group.rotation.y = Math.PI - 0.25;
 scene.add(grizzly.group);
 
 // Fallback visible collar beacon while GLB loads
@@ -186,7 +186,7 @@ async function loadGrizzly() {
         grizzly.activeAction.play();
       }
     }
-    document.getElementById('statusTag').textContent = `Grizzly 3D · ${Math.round(tris / 1000)}K · ${bones} bones`;
+    document.getElementById('statusTag').textContent = `14431 Stamford Cir · Grizzly ${Math.round(tris / 1000)}K`;
   } catch (err) {
     console.warn('Grizzly GLB fallback active:', err.message);
   }
@@ -199,34 +199,34 @@ const skinSystem = createSkinSystem(renderer);
 
 const CAST_SPECS = [
   {
-    id: 'crew_guy1', label: 'Guy #1 (Curly Hair)', sub: 'Photo #1/#2 Core Crew · Patio', height: 1.80,
-    pos: [-3.0, 0.15, -8.5], rotY: Math.PI - 0.14, phase: 0.35,
-    waypoints: [[-3.0, 0.15, -8.5], [-5.8, 0.15, -8.6], [-5.8, 0.15, -14.2], [-2.2, 0.15, -8.4]],
+    id: 'crew_guy1', label: 'Guy #1 (Curly Hair)', sub: 'Photo #1/#2 Core Crew · Lanai', height: 1.80,
+    pos: [-3.8, 0.10, -11.6], rotY: Math.PI - 0.12, phase: 0.35,
+    waypoints: [[-3.8, 0.10, -11.6], [-5.2, 0.10, -12.2], [-2.2, 0.10, -11.8]],
   },
   {
-    id: 'julia', label: 'Julia', sub: 'Main Crew · Pool Deck', height: 1.68,
-    pos: [-1.8, 0.15, -8.6], rotY: Math.PI - 0.06, phase: 0.12,
-    waypoints: [[-1.8, 0.15, -8.6], [2.2, 0.15, -8.4], [5.8, 0.15, -13.2], [-5.8, 0.15, -13.2]],
+    id: 'julia', label: 'Julia', sub: 'Main Crew · Screened Lanai', height: 1.68,
+    pos: [-2.4, 0.10, -11.8], rotY: Math.PI - 0.05, phase: 0.12,
+    waypoints: [[-2.4, 0.10, -11.8], [1.6, 0.10, -11.8], [3.2, 0.10, -13.4], [-2.0, 0.10, -12.6]],
   },
   {
-    id: 'sister_a', label: 'Sister A (#5 Left)', sub: 'Melanie / Lianna Slot A · Pool Deck', height: 1.62,
-    pos: [-0.6, 0.15, -8.55], rotY: Math.PI, phase: 0.44,
-    waypoints: [[-0.6, 0.15, -8.55], [-4.8, 0.15, -8.6], [-5.8, 0.15, -12.6]],
+    id: 'sister_a', label: 'Sister A (#5 Left)', sub: 'UCF Party Edition 80K · Backyard', height: 1.62,
+    pos: [-1.1, 0.10, -11.7], rotY: Math.PI, phase: 0.44,
+    waypoints: [[-1.1, 0.10, -11.7], [-3.4, 0.10, -12.2], [-1.5, 0.10, -13.0]],
   },
   {
-    id: 'sister_b', label: 'Sister B (#5 Right)', sub: 'Melanie / Lianna Slot B · Pool Deck', height: 1.66,
-    pos: [0.65, 0.15, -8.55], rotY: Math.PI, phase: 0.78,
-    waypoints: [[0.65, 0.15, -8.55], [4.8, 0.15, -8.6], [5.8, 0.15, -11.8]],
+    id: 'sister_b', label: 'Sister B (#5 Right)', sub: 'Melanie / Lianna Slot B · Backyard', height: 1.66,
+    pos: [0.2, 0.10, -11.7], rotY: Math.PI, phase: 0.78,
+    waypoints: [[0.2, 0.10, -11.7], [3.0, 0.10, -12.0], [2.4, 0.10, -13.6]],
   },
   {
-    id: 'crew_guy2', label: 'Guy #2 (Athletic)', sub: 'Photo #1/#2 Core Crew · Pool East', height: 1.81,
-    pos: [1.85, 0.15, -8.6], rotY: Math.PI + 0.08, phase: 0.62,
-    waypoints: [[1.85, 0.15, -8.6], [5.8, 0.15, -10.8], [5.8, 0.15, -14.8], [2.4, 0.15, -8.5]],
+    id: 'crew_guy2', label: 'Guy #2 (Athletic)', sub: 'Photo #1/#2 Core Crew · Patio East', height: 1.81,
+    pos: [1.5, 0.10, -11.8], rotY: Math.PI + 0.08, phase: 0.62,
+    waypoints: [[1.5, 0.10, -11.8], [3.8, 0.10, -12.6], [2.2, 0.10, -14.2]],
   },
   {
     id: 'crew_girl1', label: 'Girl #1 (Dark Hair)', sub: 'Photo #1/#3 Core Crew · Firepit', height: 1.66,
-    pos: [3.05, 0.15, -8.5], rotY: Math.PI + 0.16, phase: 0.22,
-    waypoints: [[3.05, 0.15, -8.5], [5.8, 0.15, -12.4], [3.6, 0.15, -15.6], [5.8, 0.15, -9.2]],
+    pos: [2.8, 0.10, -11.6], rotY: Math.PI + 0.16, phase: 0.22,
+    waypoints: [[2.8, 0.10, -11.6], [3.6, 0.10, -13.8], [0.8, 0.10, -14.4]],
   },
 ];
 
@@ -364,13 +364,22 @@ const player = {
   keys: {},
 };
 
+function syncCutawayBtn(mode) {
+  const btn = document.getElementById('btnCutaway');
+  btn.classList.toggle('active', mode > 0);
+  btn.innerHTML = mode === 0 ? 'Roof<span>Cutaway</span>'
+    : mode === 1 ? '2F Open<span>Floor 2</span>'
+    : '1F Open<span>Floor 1</span>';
+}
+
 function jumpToRoom(key) {
   const wp = ROOM_WAYPOINTS[key];
   if (!wp) return;
   player.pos.set(...wp.pos);
-  player.droneMode = Boolean(wp.cutaway);
-  world.setCutaway(Boolean(wp.cutaway));
-  document.getElementById('btnCutaway').classList.toggle('active', Boolean(wp.cutaway));
+  const cut = typeof wp.cutaway === 'number' ? wp.cutaway : (wp.cutaway ? 2 : 0);
+  player.droneMode = cut > 0;
+  world.setCutaway(cut);
+  syncCutawayBtn(cut);
   const look = new THREE.Vector3(...wp.look);
   const dir = look.clone().sub(player.pos).normalize();
   player.yaw = Math.atan2(-dir.x, -dir.z);
@@ -384,8 +393,8 @@ function lookAtActor(id = 'julia', mode = 'full') {
   if (!actor) return;
   const jp = actor.group.position;
   player.droneMode = false;
-  world.setCutaway(false);
-  document.getElementById('btnCutaway').classList.remove('active');
+  world.setCutaway(0);
+  syncCutawayBtn(0);
   const fwd = new THREE.Vector3(Math.sin(actor.group.rotation.y), 0, Math.cos(actor.group.rotation.y));
   const h = actor.height || 1.7;
   if (mode === 'face') {
@@ -409,10 +418,10 @@ function lookAtActor(id = 'julia', mode = 'full') {
 
 function lookAtPoolParty() {
   player.droneMode = false;
-  world.setCutaway(false);
-  document.getElementById('btnCutaway').classList.remove('active');
-  player.pos.set(0.0, 2.25, -17.3);
-  const target = new THREE.Vector3(0.0, 1.35, -8.4);
+  world.setCutaway(0);
+  syncCutawayBtn(0);
+  player.pos.set(-0.6, 2.25, -18.6);
+  const target = new THREE.Vector3(-0.6, 1.55, -11.4);
   const dir = target.sub(player.pos).normalize();
   player.yaw = Math.atan2(-dir.x, -dir.z);
   player.pitch = Math.asin(Math.max(-0.85, Math.min(0.85, dir.y)));
@@ -425,8 +434,8 @@ function lookAtJulia(mode = 'full') { lookAtActor('julia', mode); }
 function lookAtGrizzly() {
   const gp = grizzly.group.position;
   player.droneMode = false;
-  world.setCutaway(false);
-  document.getElementById('btnCutaway').classList.remove('active');
+  world.setCutaway(0);
+  syncCutawayBtn(0);
   player.pos.set(gp.x + 1.6, 1.35, gp.z + 2.1);
   const target = new THREE.Vector3(gp.x, gp.y + 0.45, gp.z);
   const dir = target.clone().sub(player.pos).normalize();
@@ -441,7 +450,7 @@ function syncCamera() {
   const euler = new THREE.Euler(player.pitch, player.yaw, 0, 'YXZ');
   camera.quaternion.setFromEuler(euler);
 }
-jumpToRoom('pool');
+jumpToRoom('exterior');
 
 // --- 30-Second Spatial Pin Debugger ---
 const pinDebugger = new SpatialPinDebugger({
@@ -835,11 +844,10 @@ document.getElementById('btnCast').onclick = () => {
   }
 };
 document.getElementById('btnCutaway').onclick = () => {
-  const on = world.roofGroup.visible;
-  world.setCutaway(on);
-  document.getElementById('btnCutaway').classList.toggle('active', on);
-  if (on && !player.droneMode) jumpToRoom('drone');
-  else if (!on && player.droneMode) jumpToRoom('pool');
+  const next = (world.getCutaway() + 1) % 3;
+  if (next === 1) jumpToRoom('floor2');
+  else if (next === 2) jumpToRoom('drone');
+  else jumpToRoom('exterior');
 };
 document.getElementById('btnPin').onclick = () => togglePinMode();
 
