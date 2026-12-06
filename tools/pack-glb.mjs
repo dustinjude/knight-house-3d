@@ -113,9 +113,20 @@ function cleanRigWeightsAndBridges(gltf, binBuf) {
   const isRLeg = bi => /^Right(UpLeg|Leg|Foot|Toe)/.test(boneNames[bi]);
   const isBody = bi => /^(Hips|Spine|Spine1|Spine2)/.test(boneNames[bi]);
 
-  // Extend hand segment down ~15cm past wrist to cover fingers
-  const lTip = [lHandP[0] + (lHandP[0] - lForeP[0]) * 0.55, lHandP[1] - 0.15, lHandP[2] + (lHandP[2] - lForeP[2]) * 0.55];
-  const rTip = [rHandP[0] + (rHandP[0] - rForeP[0]) * 0.55, rHandP[1] - 0.15, rHandP[2] + (rHandP[2] - rForeP[2]) * 0.55];
+  // Extend hand segment ~26cm past wrist along the forearm axis to cover full hands & fingertips on tall wide A-pose models
+  const lLen = Math.hypot(lHandP[0] - lForeP[0], lHandP[1] - lForeP[1], lHandP[2] - lForeP[2]) || 1;
+  const rLen = Math.hypot(rHandP[0] - rForeP[0], rHandP[1] - rForeP[1], rHandP[2] - rForeP[2]) || 1;
+  const lTip = [
+    lHandP[0] + ((lHandP[0] - lForeP[0]) / lLen) * 0.26,
+    lHandP[1] + ((lHandP[1] - lForeP[1]) / lLen) * 0.26,
+    lHandP[2] + ((lHandP[2] - lForeP[2]) / lLen) * 0.26,
+  ];
+  const rTip = [
+    rHandP[0] + ((rHandP[0] - rForeP[0]) / rLen) * 0.26,
+    rHandP[1] + ((rHandP[1] - rForeP[1]) / rLen) * 0.26,
+    rHandP[2] + ((rHandP[2] - rForeP[2]) / rLen) * 0.26,
+  ];
+  const isWideAPose = Math.abs(lHandP[0]) > 0.30 && Math.abs(rHandP[0]) > 0.30;
 
   const pos = posInfo.arr;
   const vCount = posInfo.a.count;
@@ -176,9 +187,12 @@ function cleanRigWeightsAndBridges(gltf, binBuf) {
     const handY = Math.min(lHandP[1], rHandP[1]);
     const tHip = Math.max(0, Math.min(1, (elbowY - y) / Math.max(0.05, elbowY - handY)));
     const minArmX = 0.125 + (0.166 - 0.125) * tHip;
-    if (side > minArmX && y > lTip[1] - 0.04 && dLA < 0.072 && dLA / 0.048 < dBody / 0.112) {
+    const armRadius = isWideAPose ? 0.145 : 0.072;
+    const wideLeftHand = isWideAPose && side > 0.25 && y > lTip[1] - 0.10 && dLA < 0.20;
+    const wideRightHand = isWideAPose && side < -0.25 && y > rTip[1] - 0.10 && dRA < 0.20;
+    if (wideLeftHand || (side > minArmX && y > lTip[1] - 0.06 && dLA < armRadius && dLA / 0.048 < dBody / 0.112)) {
       reg = 1;
-    } else if (side < -minArmX && y > rTip[1] - 0.04 && dRA < 0.072 && dRA / 0.048 < dBody / 0.112) {
+    } else if (wideRightHand || (side < -minArmX && y > rTip[1] - 0.06 && dRA < armRadius && dRA / 0.048 < dBody / 0.112)) {
       reg = 2;
     } else if (y < crotchY) {
       reg = side >= 0 ? 3 : 4;
@@ -401,10 +415,17 @@ export function packGlb(inputPath, outputPath, opts = {}) {
   const binBuf = buf.subarray(binChunkOffset + 8, binChunkOffset + 8 + binLen);
 
   const patchedBv = new Map();
-  const strayPatch = remapStrayMixamoBones(gltf, binBuf);
-  if (strayPatch) for (const [k, v] of strayPatch) patchedBv.set(k, v);
+  const workBin = Buffer.from(binBuf);
+  const strayPatch = remapStrayMixamoBones(gltf, workBin);
+  if (strayPatch) {
+    for (const [k, v] of strayPatch) {
+      patchedBv.set(k, v);
+      const bv = gltf.bufferViews[k];
+      if (bv && v.length === bv.byteLength) v.copy(workBin, bv.byteOffset || 0);
+    }
+  }
   if (cfg.cleanRig) {
-    const cleanPatch = cleanRigWeightsAndBridges(gltf, binBuf);
+    const cleanPatch = cleanRigWeightsAndBridges(gltf, workBin);
     if (cleanPatch) for (const [k, v] of cleanPatch) patchedBv.set(k, v);
   }
 

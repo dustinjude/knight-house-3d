@@ -199,7 +199,7 @@ const skinSystem = createSkinSystem(renderer);
 
 const CAST_SPECS = [
   {
-    id: 'crew_guy1', label: 'Guy #1 (Curly Hair)', sub: 'Photo #1/#2 Core Crew · Lanai', height: 1.80,
+    id: 'crew_guy1', label: 'Guy #1 (Curly Hair)', sub: 'UCF Party Edition 80K · Lanai', height: 1.80,
     pos: [-3.8, 0.10, -11.6], rotY: Math.PI - 0.12, phase: 0.35,
     waypoints: [[-3.8, 0.10, -11.6], [-5.2, 0.10, -12.2], [-2.2, 0.10, -11.8]],
   },
@@ -214,17 +214,17 @@ const CAST_SPECS = [
     waypoints: [[-1.1, 0.10, -11.7], [-3.4, 0.10, -12.2], [-1.5, 0.10, -13.0]],
   },
   {
-    id: 'sister_b', label: 'Sister B (#5 Right)', sub: 'Melanie / Lianna Slot B · Backyard', height: 1.66,
+    id: 'sister_b', label: 'Sister B (#5 Right)', sub: 'UCF Party Edition 80K · Backyard', height: 1.66,
     pos: [0.2, 0.10, -11.7], rotY: Math.PI, phase: 0.78,
     waypoints: [[0.2, 0.10, -11.7], [3.0, 0.10, -12.0], [2.4, 0.10, -13.6]],
   },
   {
-    id: 'crew_guy2', label: 'Guy #2 (Athletic)', sub: 'Photo #1/#2 Core Crew · Patio East', height: 1.81,
+    id: 'crew_guy2', label: 'Guy #2 (Athletic)', sub: 'UCF Party Edition 80K · Patio East', height: 1.81,
     pos: [1.5, 0.10, -11.8], rotY: Math.PI + 0.08, phase: 0.62,
     waypoints: [[1.5, 0.10, -11.8], [3.8, 0.10, -12.6], [2.2, 0.10, -14.2]],
   },
   {
-    id: 'crew_girl1', label: 'Girl #1 (Dark Hair)', sub: 'Photo #1/#3 Core Crew · Firepit', height: 1.66,
+    id: 'crew_girl1', label: 'Girl #1 (Dark Hair)', sub: 'UCF Party Edition 80K · Firepit', height: 1.66,
     pos: [2.8, 0.10, -11.6], rotY: Math.PI + 0.16, phase: 0.22,
     waypoints: [[2.8, 0.10, -11.6], [3.6, 0.10, -13.8], [0.8, 0.10, -14.4]],
   },
