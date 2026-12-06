@@ -13,6 +13,7 @@ import {createGossipEngine} from './gossip-engine.mjs';
 import {buildForensicEvidence, loadCleanedEvidenceSet, saveCleanedEvidenceSet} from './morning-after.mjs';
 import {createPartyPassController} from './party-pass.mjs';
 import {createPartyTimeline} from './party-timeline.mjs';
+import {createNpcChatEngine} from './npc-chat.mjs';
 import {NIGHT_SLOTS, INITIAL_MESSAGES, reactionMessagesForAction, evaluateNightEnding} from './group-chat.mjs';
 
 const qs = new URLSearchParams(location.search);
@@ -324,6 +325,16 @@ const CAST_SPECS = [
     id: 'crew_guy7', label: 'Guy #7 (Surfer Athlete)', sub: 'Wave 3 Tripo H3.5 8K · Living Foyer Entry', height: 1.91, rotYOffset: -Math.PI / 2, walkSpeed: 1.08, hasIdle: true,
     pos: [-0.8, 0.20, 2.7], rotY: Math.PI, phase: 0.71,
     waypoints: [[-0.8, 0.20, 2.7], [0.8, 0.20, 2.2], [-2.4, 0.20, 3.5]],
+  },
+  {
+    id: 'crew_girl7', label: 'Girl #7 (Wolf Cut Curvy)', sub: 'Wave 4 Tripo H3.5 8K · Living Room DJ Floor', height: 1.66, rotYOffset: -Math.PI / 2, walkSpeed: 0.93, hasIdle: true,
+    pos: [1.55, 0.20, -4.15], rotY: -0.35, phase: 0.31,
+    waypoints: [[1.55, 0.20, -4.15], [0.85, 0.20, -2.55], [2.15, 0.20, -3.25]],
+  },
+  {
+    id: 'crew_guy8', label: 'Guy #8 (UCF Varsity)', sub: 'Wave 4 Tripo H3.5 8K · 3-Car Garage Pong', height: 1.86, rotYOffset: -Math.PI / 2, walkSpeed: 1.04, hasIdle: true,
+    pos: [7.25, 0.20, 2.55], rotY: Math.PI / 2, phase: 0.54,
+    waypoints: [[7.25, 0.20, 2.55], [7.65, 0.20, 1.45], [7.15, 0.20, 3.55]],
   },
 ];
 
@@ -988,21 +999,142 @@ const CAST_QUIPS = {
   crew_girl5: () => '2F Balcony view over University Estates is unreal.',
   crew_girl6: () => 'Living Room bass is shaking the floor—drop that next track!',
   crew_guy7: () => 'Memory Mall to Cocoa Beach whenever y\'all say go!',
+  crew_girl7: () => 'This new Pioneer DJ booth is insane—play something loud! 🎧',
+  crew_guy8: () => 'Charge On! Nobody is beating me on the black-and-gold pong table!',
   julia: () => 'Best Friday night at 14431 Stamford Cir all semester!',
 };
+
+// --- Interactive 1-on-1 Live NPC Conversation Controller ---
+const npcChatModal = document.getElementById('npcChatModal');
+const npcChatName = document.getElementById('npcChatName');
+const npcChatRole = document.getElementById('npcChatRole');
+const npcChatLog = document.getElementById('npcChatLog');
+const npcChatPrompts = document.getElementById('npcChatPrompts');
+const npcChatInput = document.getElementById('npcChatInput');
+const npcVoiceBtn = document.getElementById('npcVoiceBtn');
+let activeNpcActorId = null;
+
+const npcChat = createNpcChatEngine({
+  getState: () => gameState,
+  getCastSeed: () => castSeed,
+  getGossipEngine: () => gossipEngine,
+  getRoomHint: () => currentRoomHint(),
+  getTimeSlot: () => currentNightSlot(),
+  onConversationEffect({actor, profile, reply, effect}) {
+    if (gameState?.meters) {
+      gameState.meters.partyEnergy = Math.max(0, Math.min(100, (gameState.meters.partyEnergy || 40) + (effect.partyDelta || 0)));
+      gameState.meters.houseHeat = Math.max(0, Math.min(100, (gameState.meters.houseHeat || 15) + (effect.heatDelta || 0)));
+    }
+    if (gameState?.relationships?.[profile.id]) {
+      gameState.relationships[profile.id].affinity = Math.max(0, Math.min(100, (gameState.relationships[profile.id].affinity || 60) + (effect.affinityDelta || 0)));
+    }
+    updateMetersUI();
+    partyTimeline.addEntry({
+      time: currentNightSlot().time,
+      tag: effect.tag || 'CHAT 💬',
+      title: `Talked 1-on-1 with ${actor.label}`,
+      detail: `"${reply.slice(0, 96)}${reply.length > 96 ? '…' : ''}"`,
+      color: '#38e8ff',
+    });
+  },
+});
+
+function renderNpcChat(actor) {
+  if (!npcChatLog) return;
+  const hist = npcChat.getHistory(actor.id);
+  const opener = gossipEngine.getRumorForActor(actor.id) || (CAST_QUIPS[actor.id] || (() => 'Having a blast at 14431 tonight!'))();
+  const rows = hist.length ? hist : [{sender: actor.label, text: opener, isPlayer: false, time: currentNightSlot().time}];
+  npcChatLog.innerHTML = rows.map(m => `
+    <div class="npc-msg ${m.isPlayer ? 'me' : 'them'}">
+      <small>${m.sender} · ${m.time}${m.source === 'ollama-70b' ? ' · M5 Max 70B' : ''}</small>
+      ${m.text}
+    </div>
+  `).join('');
+  npcChatLog.scrollTop = npcChatLog.scrollHeight;
+}
+
+function openNpcChat(actorId) {
+  const actor = castActors.get(actorId);
+  if (!actor || !npcChatModal) return null;
+  closeDrawer();
+  closeSceneCard();
+  closeSnap();
+  activeNpcActorId = actorId;
+  // Turn character toward Dustin & pause in Idle
+  const dx = player.pos.x - actor.group.position.x;
+  const dz = player.pos.z - actor.group.position.z;
+  actor.group.rotation.y = Math.atan2(dx, dz);
+  actor.pauseTimer = 10.0;
+  if (actor.actions.Idle) setActorAnim(actor, 'Idle');
+  if (manualMode) renderer.render(scene, camera);
+
+  const castId = gossipEngine.getCastIdForActor?.(actorId) || actorId;
+  const prof = npcChat.resolveProfile(actor, castId);
+  if (npcChatName) npcChatName.textContent = actor.label;
+  if (npcChatRole) npcChatRole.textContent = `${actor.sub} · Affinity ${prof.affinity}`;
+  if (npcChatPrompts) {
+    npcChatPrompts.innerHTML = npcChat.TOPIC_PROMPTS.map(p => `<button class="npc-prompt-btn" data-prompt="${p.id}">${p.label}</button>`).join('');
+    for (const btn of npcChatPrompts.querySelectorAll('[data-prompt]')) {
+      btn.onclick = () => {
+        const tp = npcChat.TOPIC_PROMPTS.find(x => x.id === btn.dataset.prompt);
+        if (tp) sendNpcChat(tp.text);
+      };
+    }
+  }
+  renderNpcChat(actor);
+  npcChatModal.classList.add('open');
+  return {actorId, label: actor.label, affinity: prof.affinity};
+}
+
+function closeNpcChat() {
+  activeNpcActorId = null;
+  npcChatModal?.classList.remove('open');
+}
+
+async function sendNpcChat(text) {
+  if (!activeNpcActorId) return null;
+  const actor = castActors.get(activeNpcActorId);
+  if (!actor) return null;
+  const castId = gossipEngine.getCastIdForActor?.(activeNpcActorId) || activeNpcActorId;
+  const res = await npcChat.sendMessage(actor, castId, text);
+  if (res) {
+    renderNpcChat(actor);
+    if (npcChatRole) npcChatRole.textContent = `${actor.sub} · Affinity ${res.profile.affinity}`;
+  }
+  return res;
+}
+
+document.getElementById('npcChatClose')?.addEventListener('click', closeNpcChat);
+npcVoiceBtn?.addEventListener('click', () => {
+  const next = !npcChat.isVoiceEnabled();
+  npcChat.setVoiceEnabled(next);
+  npcVoiceBtn.textContent = next ? 'Voice: On 🔊' : 'Voice: Off';
+});
+document.getElementById('npcChatSend')?.addEventListener('click', () => {
+  const txt = npcChatInput?.value.trim();
+  if (!txt) return;
+  npcChatInput.value = '';
+  sendNpcChat(txt);
+});
+npcChatInput?.addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    const txt = npcChatInput.value.trim();
+    if (!txt) return;
+    npcChatInput.value = '';
+    sendNpcChat(txt);
+  }
+});
 
 function interactWithCast(actorId) {
   const actor = castActors.get(actorId);
   if (!actor) return;
   audio.sfxChoice();
-  const sc = fridayScenes.find(s => (s.actorIds || []).includes(actorId));
+  const sc = fridayScenes.find(s => (s.actorIds || []).includes(actorId) && !(gameState.completedScenes || []).includes(s.id));
   if (sc) {
     openScene(sc.id, false);
     return;
   }
-  const rumor = gossipEngine.getRumorForActor(actorId);
-  const line = rumor || (CAST_QUIPS[actorId] || (() => 'Having a blast at Knight House!'))();
-  showToast(actor.label, `"${line}"`, actor.sub, rumor ? 'LIVE GOSSIP' : 'CAST CHAT');
+  openNpcChat(actorId);
 }
 
 const _projVec = new THREE.Vector3();
@@ -1692,6 +1824,13 @@ snapChip.textContent = 'Snap 📸';
 snapChip.onclick = () => takeSnap();
 lightStrip.appendChild(snapChip);
 
+const tourChip = document.createElement('button');
+tourChip.id = 'chipTour';
+tourChip.className = 'chip';
+tourChip.textContent = 'Tour 🎬';
+tourChip.onclick = () => toggleCinematicTour();
+lightStrip.appendChild(tourChip);
+
 const mapChip = document.createElement('button');
 mapChip.id = 'chipMap';
 mapChip.className = 'chip on';
@@ -2068,10 +2207,59 @@ document.getElementById('btnPin').onclick = () => togglePinMode();
 updateMetersUI();
 refreshMinimap();
 
-// --- Main Loop ---
+// --- Main Loop & Cinematic 14431 Drone Tour ---
 let prevTime = performance.now();
 let elapsed = 0;
 let gossipTickAcc = 0;
+let tourActive = false;
+let tourT = 0;
+
+const TOUR_POS_CURVE = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(14.5, 4.2, 16.0),   // Front Driveway Fleet (FJ, M3, Golf, '90s Sedan)
+  new THREE.Vector3(15.2, 3.6, 2.4),    // East Side 3-Car Garage & Driveway
+  new THREE.Vector3(6.5, 3.8, -17.5),   // Backyard East overlooking Lanai & Crew
+  new THREE.Vector3(-4.2, 2.4, -18.5),  // Backyard Stone Firepit & Crew Girl #3
+  new THREE.Vector3(-11.5, 5.2, -11.0), // West Yard -> 2F Balcony Panorama
+], true);
+
+const TOUR_LOOK_CURVE = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(6.0, 1.5, 5.0),
+  new THREE.Vector3(8.5, 1.3, 2.4),
+  new THREE.Vector3(-0.5, 1.4, -11.5),
+  new THREE.Vector3(-3.8, 0.9, -14.0),
+  new THREE.Vector3(-0.5, 2.8, -9.5),
+], true);
+
+function applyTourAt(tNorm) {
+  const t = ((tNorm % 1) + 1) % 1;
+  const pos = TOUR_POS_CURVE.getPointAt(t);
+  const look = TOUR_LOOK_CURVE.getPointAt(t);
+  player.droneMode = true;
+  player.pos.copy(pos);
+  const dir = look.clone().sub(pos).normalize();
+  player.yaw = Math.atan2(-dir.x, -dir.z);
+  player.pitch = Math.asin(Math.max(-0.92, Math.min(0.85, dir.y)));
+  syncCamera();
+}
+
+function toggleCinematicTour(force) {
+  tourActive = typeof force === 'boolean' ? force : !tourActive;
+  tourChip?.classList.toggle('on', tourActive);
+  if (tourChip) tourChip.textContent = tourActive ? 'Stop Tour ⏹' : 'Tour 🎬';
+  if (tourActive) {
+    closeDrawer();
+    closeSceneCard();
+    closeNpcChat();
+    world.setCutaway(0);
+    syncCutawayBtn(0);
+    applyTourAt(tourT);
+    showToast('Cinematic Drone Tour 🎬', 'Flying through 14431 Stamford Cir — move joystick or tap Stop anytime.', 'Knight House Cinema', 'LIVE TOUR');
+  } else {
+    player.droneMode = false;
+  }
+  if (manualMode) renderer.render(scene, camera);
+  return tourActive;
+}
 
 function stepFrame(dt) {
   elapsed += dt;
@@ -2083,6 +2271,10 @@ function stepFrame(dt) {
   }
   const reactive = audio.getReactiveLevels();
   world.updateEnvironment(dt, elapsed, gameState.meters.partyEnergy, reactive);
+  if (tourActive) {
+    tourT = (tourT + dt * 0.032) % 1;
+    applyTourAt(tourT);
+  }
   updateProximityInteract();
   updateSpeechBubbles();
   refreshMinimap();
@@ -2300,6 +2492,11 @@ window.__kh = {
   takeSnap,
   closeSnap,
   callCrewForSnap,
+  openNpcChat,
+  closeNpcChat,
+  sendNpcChat,
+  toggleCinematicTour,
+  setTourProgress(t) { tourT = t; applyTourAt(t); renderer.render(scene, camera); },
   timelineCount: () => partyTimeline.getEntries().length,
   openSocialWeb(focusId = 'melanie') {
     window.__khSelectedWebId = focusId;

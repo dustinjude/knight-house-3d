@@ -223,10 +223,36 @@ test('Wave 3 Tripo H3.5 cast, Tripo CLI tool, and Party Timeline work', () => {
   assert.ok(tripoSrc.includes('v3.5-20261108'), 'tools/tripo.mjs must target Tripo v3.5-20261108');
 
   const appSrc = readFileSync(join(ROOT, 'web/app.mjs'), 'utf8');
-  for (const id of ['crew_girl3', 'crew_girl4', 'crew_girl5', 'crew_girl6', 'crew_guy7']) {
-    assert.ok(appSrc.includes(id), `web/app.mjs must wire Wave 3 hero ${id}`);
+  for (const id of ['crew_girl3', 'crew_girl4', 'crew_girl5', 'crew_girl6', 'crew_guy7', 'crew_girl7', 'crew_guy8']) {
+    assert.ok(appSrc.includes(id), `web/app.mjs must wire Wave 3/4 hero ${id}`);
+  }
+  assert.ok(appSrc.includes('toggleCinematicTour'), 'web/app.mjs must wire Cinematic Drone Tour');
+  const hbSrc = readFileSync(join(ROOT, 'web/house-builder.mjs'), 'utf8');
+  for (const prop of ['prop_dj_booth.glb', 'prop_firepit.glb', 'prop_pong_table.glb']) {
+    assert.ok(hbSrc.includes(prop), `web/house-builder.mjs must load Wave 4 hero prop ${prop}`);
   }
 });
+
+const {createNpcChatEngine} = await import('../web/npc-chat.mjs');
+const {createInitialState: createDirectorState} = await import('../server/director-core.mjs');
+{
+  const seed = JSON.parse(readFileSync(join(ROOT, 'data/cast_seed.json'), 'utf8'));
+  const st = createDirectorState(seed);
+  let lastEffect = null;
+  const chat = createNpcChatEngine({
+    getState: () => st,
+    getCastSeed: () => seed,
+    getGossipEngine: () => ({getActiveRumors: () => [{text: 'Melanie spotted by the firepit', hops: 2}]}),
+    getRoomHint: () => 'Living Room DJ Floor',
+    getTimeSlot: () => ({time: '11:00 PM'}),
+    onConversationEffect: ev => { lastEffect = ev; },
+  });
+  const res = await chat.sendMessage({id: 'crew_girl7', label: 'Girl #7 (Wolf Cut Curvy)', sub: 'Living Room'}, 'michelle', 'Any drama tonight?');
+  test('Wave 4 Interactive 1-on-1 NPC Chat Engine produces personality-aware replies and effects', () => {
+    assert.ok(res && res.reply.includes('Melanie spotted'), 'NPC chat must weave active gossip into reply');
+    assert.ok(lastEffect && lastEffect.effect.affinityDelta > 0, 'NPC chat must fire affinity effect');
+  });
+}
 
 console.log(`All ${passed} Knight House Milestone 0 tests passed.`);
 

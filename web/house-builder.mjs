@@ -580,19 +580,21 @@ export function buildKnightHouseScene(scene, renderer) {
     floor1Group.add(cup);
   }
 
-  // Upgraded 3-Car Garage Beer-Pong Table (folding aluminum legs, gold UCF stripe, 6-cup pyramids & party cooler)
+  // Upgraded 3-Car Garage Beer-Pong Table (procedural fallback; cleanly swapped for Tripo H3.5 prop_pong_table.glb on load)
+  const pongFallbackGroup = new THREE.Group();
+  floor1Group.add(pongFallbackGroup);
   const pongTop = tag(new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.07, 2.48), new THREE.MeshStandardMaterial({color: 0x161b24, roughness: 0.30, metalness: 0.18})), 'Garage Beer-Pong Table');
   pongTop.position.set(8.6, 0.92, 2.4);
   pongTop.castShadow = true;
   pongTop.receiveShadow = true;
-  floor1Group.add(pongTop);
+  pongFallbackGroup.add(pongTop);
   const goldTrimMat = new THREE.MeshStandardMaterial({color: 0xe6b843, roughness: 0.28, metalness: 0.62});
   const pongMidLine = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.008, 0.035), goldTrimMat);
   pongMidLine.position.set(8.6, 0.959, 2.4);
-  floor1Group.add(pongMidLine);
+  pongFallbackGroup.add(pongMidLine);
   const pongRing = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.21, 24).rotateX(-Math.PI / 2), goldTrimMat);
   pongRing.position.set(8.6, 0.96, 2.4);
-  floor1Group.add(pongRing);
+  pongFallbackGroup.add(pongRing);
   // Folding aluminum legs + crossbars
   const legGeo = new THREE.CylinderGeometry(0.022, 0.022, 0.72, 8);
   for (const lx of [8.12, 9.08]) {
@@ -600,21 +602,21 @@ export function buildKnightHouseScene(scene, renderer) {
       const leg = new THREE.Mesh(legGeo, steelMat);
       leg.position.set(lx, 0.56, lz);
       leg.castShadow = true;
-      floor1Group.add(leg);
+      pongFallbackGroup.add(leg);
     }
     const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 2.04, 8).rotateX(Math.PI / 2), steelMat);
     bar.position.set(lx, 0.36, 2.4);
-    floor1Group.add(bar);
+    pongFallbackGroup.add(bar);
   }
   // 6-cup red Solo pyramids on BOTH ends with crisp white rims + ping-pong ball
   const addCupAt = (cx, cz) => {
     const c = new THREE.Mesh(cupGeo, cupMat);
     c.position.set(cx, 1.02, cz);
     c.castShadow = true;
-    floor1Group.add(c);
+    pongFallbackGroup.add(c);
     const rim = new THREE.Mesh(new THREE.TorusGeometry(0.044, 0.004, 6, 12).rotateX(Math.PI / 2), cupRimMat);
     rim.position.set(cx, 1.08, cz);
-    floor1Group.add(rim);
+    pongFallbackGroup.add(rim);
   };
   for (const [dx, dz] of [[0, 0], [-0.06, -0.10], [0.06, -0.10], [-0.12, -0.20], [0, -0.20], [0.12, -0.20]]) {
     addCupAt(8.6 + dx, 1.62 + dz);
@@ -622,7 +624,7 @@ export function buildKnightHouseScene(scene, renderer) {
   }
   const pongBall = new THREE.Mesh(new THREE.SphereGeometry(0.022, 12, 10), cupRimMat);
   pongBall.position.set(8.52, 0.978, 2.25);
-  floor1Group.add(pongBall);
+  pongFallbackGroup.add(pongBall);
   // Blue Party Cooler beside the garage table + overhead shop light
   const garageCooler = tag(new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.48, 0.84), new THREE.MeshStandardMaterial({color: 0x1e5c9e, roughness: 0.38})), 'Garage Party Cooler');
   garageCooler.position.set(9.75, 0.44, 2.4);
@@ -794,6 +796,30 @@ export function buildKnightHouseScene(scene, renderer) {
   embers.position.set(-4.2, 0.45, -14.2);
   root.add(embers);
 
+  // 3D Living Room DJ Floor Gold & Cyan Club Confetti / Party Sparkles (active at 11PM Rager or high Party Energy)
+  const confettiCount = 96;
+  const confettiGeo = new THREE.BufferGeometry();
+  const confettiPos = new Float32Array(confettiCount * 3);
+  const confettiCol = new Float32Array(confettiCount * 3);
+  const confettiVel = new Float32Array(confettiCount);
+  const palette = [new THREE.Color(0xf0c24b), new THREE.Color(0x38e8ff), new THREE.Color(0xff3d7f), new THREE.Color(0xffffff)];
+  for (let i = 0; i < confettiCount; i++) {
+    confettiPos[i * 3] = (Math.random() - 0.5) * 6.8;
+    confettiPos[i * 3 + 1] = 0.6 + Math.random() * 2.5;
+    confettiPos[i * 3 + 2] = (Math.random() - 0.5) * 5.2;
+    const c = palette[i % palette.length];
+    confettiCol[i * 3] = c.r;
+    confettiCol[i * 3 + 1] = c.g;
+    confettiCol[i * 3 + 2] = c.b;
+    confettiVel[i] = 0.28 + Math.random() * 0.45;
+  }
+  confettiGeo.setAttribute('position', new THREE.BufferAttribute(confettiPos, 3));
+  confettiGeo.setAttribute('color', new THREE.BufferAttribute(confettiCol, 3));
+  const confettiMat = new THREE.PointsMaterial({size: 0.065, vertexColors: true, transparent: true, opacity: 0.0, depthWrite: false, blending: THREE.AdditiveBlending});
+  const confettiPoints = new THREE.Points(confettiGeo, confettiMat);
+  confettiPoints.position.set(0.0, 0.25, -2.8);
+  floor1Group.add(confettiPoints);
+
   const edisonLights = [];
   const bulbMat = new THREE.MeshStandardMaterial({color: 0xffe4a8, emissive: 0xffb74d, emissiveIntensity: 1.2});
   for (let i = 0; i < 11; i++) {
@@ -908,6 +934,39 @@ export function buildKnightHouseScene(scene, renderer) {
         root.add(treeWrap);
       }
     } catch (e) { console.warn('prop_live_oak load skipped:', e.message); }
+
+    // 5) Wave 4 Tripo H3.5 Hero Party Props (Pro DJ Booth, Travertine Firepit, UCF Beer Pong Table)
+    try {
+      const g = await parseGlbSafe('./models/props/prop_dj_booth.glb');
+      fixLoadedPbrProp(g.scene, 0.85);
+      const djHero = normalizePropToSize(g.scene, 1.95, 'max');
+      djHero.position.set(0.35, 0.20, -4.65);
+      djHero.rotation.y = Math.PI;
+      djHero.traverse(o => { if (o.isMesh) { o.name = 'Knight House DJ Booth'; pickables.push(o); } });
+      djBooth.visible = false;
+      floor1Group.add(djHero);
+    } catch (e) { console.warn('prop_dj_booth load skipped:', e.message); }
+
+    try {
+      const g = await parseGlbSafe('./models/props/prop_firepit.glb');
+      fixLoadedPbrProp(g.scene, 0.55);
+      const fpHero = normalizePropToSize(g.scene, 2.15, 'max');
+      fpHero.position.set(-4.2, 0.08, -14.2);
+      fpHero.traverse(o => { if (o.isMesh) { o.name = 'Backyard Stone Firepit'; pickables.push(o); } });
+      firepitRing.visible = false;
+      root.add(fpHero);
+    } catch (e) { console.warn('prop_firepit load skipped:', e.message); }
+
+    try {
+      const g = await parseGlbSafe('./models/props/prop_pong_table.glb');
+      fixLoadedPbrProp(g.scene, 0.72);
+      const pongHero = normalizePropToSize(g.scene, 2.45, 'max');
+      pongHero.position.set(8.6, 0.20, 2.4);
+      pongHero.rotation.y = Math.PI / 2;
+      pongHero.traverse(o => { if (o.isMesh) { o.name = 'Garage Beer-Pong Table'; pickables.push(o); } });
+      pongFallbackGroup.visible = false;
+      floor1Group.add(pongHero);
+    } catch (e) { console.warn('prop_pong_table load skipped:', e.message); }
   }
 
   let houseReady = false;
@@ -1211,6 +1270,20 @@ export function buildKnightHouseScene(scene, renderer) {
       djBeamL.rotation.x = Math.cos(elapsed * 1.4 * spd) * 0.28 + 0.16;
       djBeamR.rotation.z = -Math.sin(elapsed * 2.1 * spd + 1.2) * 0.48 - 0.18;
       djBeamR.rotation.x = Math.sin(elapsed * 1.5 * spd) * 0.28 + 0.16;
+    }
+    confettiMat.opacity = activeBeams ? Math.min(0.88, 0.42 + (partyEnergy / 100) * 0.35 + rxBass * 0.25) : 0.0;
+    if (activeBeams) {
+      const ca = confettiGeo.attributes.position.array;
+      for (let i = 0; i < confettiCount; i++) {
+        ca[i * 3 + 1] -= confettiVel[i] * dt * (1 + rxBass * 0.8);
+        ca[i * 3] += Math.sin(elapsed * 2.2 + i * 0.7) * 0.22 * dt;
+        if (ca[i * 3 + 1] < 0.35) {
+          ca[i * 3] = (Math.random() - 0.5) * 6.8;
+          ca[i * 3 + 1] = 2.95;
+          ca[i * 3 + 2] = (Math.random() - 0.5) * 5.2;
+        }
+      }
+      confettiGeo.attributes.position.needsUpdate = true;
     }
   }
 

@@ -324,15 +324,45 @@ async function cmdRetarget({pos, flags}) {
   console.log(JSON.stringify({task_id: taskId, animation, credits_consumed: task.credits_consumed, cost_amount: task.cost_amount, ...artifacts}));
 }
 
+async function cmdImage({pos, flags}) {
+  const filePath = pos[0] || flags.image;
+  if (!filePath) throw new Error('Usage: image <filePath> [--model v3.5-20261108] [--geometry detailed] [--texture standard|detailed|extreme] [--face-limit 35000] [--out models-raw/props] [--name prop_dj_booth]');
+  console.log(`[image] Uploading: ${filePath}`);
+  const token = await uploadFile(filePath);
+  const model = flags.model || 'v3.5-20261108';
+  const payload = {
+    input: token,
+    model,
+    geometry_quality: flags.geometry || 'detailed',
+    texture: true,
+    pbr: true,
+    texture_quality: flags.texture || 'detailed',
+    texture_version: 'v3.5-20260815',
+    delight: true,
+    face_limit: Number(flags['face-limit'] || 35000),
+    texture_alignment: 'original_image',
+  };
+  console.log(`[image] Submitting ${model} (geom=${payload.geometry_quality}, tex=${payload.texture_quality}, faces=${payload.face_limit})`);
+  const created = await apiJson('/generation/image-to-model', {method: 'POST', body: payload});
+  const taskId = created.data.task_id;
+  console.log(`[image] task_id=${taskId}`);
+  const task = await pollTask(taskId, 'image');
+  const outDir = resolve(flags.out || 'models-raw/props');
+  const name = flags.name || `tripo-prop-${taskId.slice(0, 8)}`;
+  const artifacts = await downloadTaskArtifacts(task, outDir, name);
+  console.log(JSON.stringify({task_id: taskId, credits_consumed: task.credits_consumed, cost_amount: task.cost_amount, ...artifacts}));
+}
+
 async function main() {
   const [cmd, ...rest] = process.argv.slice(2);
   const parsed = parseFlags(rest);
   if (cmd === 'balance') return cmdBalance();
   if (cmd === 'upload') return cmdUpload(parsed);
+  if (cmd === 'image') return cmdImage(parsed);
   if (cmd === 'multiview') return cmdMultiview(parsed);
   if (cmd === 'rig') return cmdRig(parsed);
   if (cmd === 'retarget') return cmdRetarget(parsed);
-  throw new Error('Commands: balance | upload | multiview | rig | retarget');
+  throw new Error('Commands: balance | upload | image | multiview | rig | retarget');
 }
 
 main().catch(err => {
