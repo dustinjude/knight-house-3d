@@ -106,11 +106,16 @@ if (qs.get('clean') === '1') document.body.classList.add('clean');
 const manualMode = qs.get('manual') === '1';
 
 const CAST = [
-  {id: 'crew_guy1', label: 'Guy #1 (80K HQ)', sub: 'UCF Party Fit · 80K Hero · 4K PBR + True-HDR Skin SSS', glb: './models/crew_guy1.glb', walk: './models/crew_guy1-walk.glb', run: './models/crew_guy1-run.glb', height: 1.80, human: true},
-  {id: 'crew_guy2', label: 'Guy #2 (80K HQ)', sub: 'UCF Party Fit · 80K Hero · 4K PBR + True-HDR Skin SSS', glb: './models/crew_guy2.glb', walk: './models/crew_guy2-walk.glb', run: './models/crew_guy2-run.glb', height: 1.81, human: true},
-  {id: 'crew_girl1', label: 'Girl #1 (80K HQ)', sub: 'UCF Party Fit · 80K Hero · 4K PBR + True-HDR Skin SSS', glb: './models/crew_girl1.glb', walk: './models/crew_girl1-walk.glb', run: './models/crew_girl1-run.glb', height: 1.66, human: true},
-  {id: 'sister_a', label: 'Sister A (80K HQ)', sub: 'UCF Party Fit · 80K Hero · 4K PBR + True-HDR Skin SSS', glb: './models/sister_a.glb', walk: './models/sister_a-walk.glb', run: './models/sister_a-run.glb', height: 1.62, human: true},
-  {id: 'sister_b', label: 'Sister B (80K HQ)', sub: 'UCF Party Fit · 80K Hero · 4K PBR + True-HDR Skin SSS', glb: './models/sister_b.glb', walk: './models/sister_b-walk.glb', run: './models/sister_b-run.glb', height: 1.66, human: true},
+  {id: 'crew_guy1', label: 'Guy #1 (80K HQ)', sub: 'Wave 1 · UCF Party Fit · 80K Hero · 4K PBR', glb: './models/crew_guy1.glb', walk: './models/crew_guy1-walk.glb', run: './models/crew_guy1-run.glb', height: 1.80, human: true},
+  {id: 'crew_guy2', label: 'Guy #2 (80K HQ)', sub: 'Wave 1 · UCF Party Fit · 80K Hero · 4K PBR', glb: './models/crew_guy2.glb', walk: './models/crew_guy2-walk.glb', run: './models/crew_guy2-run.glb', height: 1.81, human: true},
+  {id: 'crew_guy3', label: 'Guy #3 (80K HQ)', sub: 'Wave 2 · Navy Henley + Khaki · 80K Hero · 4K PBR', glb: './models/crew_guy3.glb', walk: './models/crew_guy3-walk.glb', run: './models/crew_guy3-run.glb', height: 1.80, human: true},
+  {id: 'crew_guy4', label: 'Guy #4 (80K HQ)', sub: 'Wave 2 · Camp Shirt + Chinos · 80K Hero · 4K PBR', glb: './models/crew_guy4.glb', walk: './models/crew_guy4-walk.glb', run: './models/crew_guy4-run.glb', height: 1.78, human: true},
+  {id: 'crew_guy5', label: 'Guy #5 (80K HQ)', sub: 'Wave 2 · Gold/Black Raglan + Glasses · 80K Hero', glb: './models/crew_guy5.glb', walk: './models/crew_guy5-walk.glb', run: './models/crew_guy5-run.glb', height: 1.83, human: true},
+  {id: 'crew_guy6', label: 'Guy #6 (80K HQ)', sub: 'Wave 2 · Slate Tee + Twill Shorts · 80K Hero', glb: './models/crew_guy6.glb', walk: './models/crew_guy6-walk.glb', run: './models/crew_guy6-run.glb', height: 1.82, human: true},
+  {id: 'crew_girl1', label: 'Girl #1 (80K HQ)', sub: 'Wave 1 · UCF Party Fit · 80K Hero · 4K PBR', glb: './models/crew_girl1.glb', walk: './models/crew_girl1-walk.glb', run: './models/crew_girl1-run.glb', height: 1.66, human: true},
+  {id: 'crew_girl2', label: 'Girl #2 (80K HQ)', sub: 'Wave 2 · Cream Halter + Cutoffs · 80K Hero', glb: './models/crew_girl2.glb', walk: './models/crew_girl2-walk.glb', run: './models/crew_girl2-run.glb', height: 1.65, human: true},
+  {id: 'sister_a', label: 'Sister A (80K HQ)', sub: 'Wave 1 · UCF Party Fit · 80K Hero · 4K PBR', glb: './models/sister_a.glb', walk: './models/sister_a-walk.glb', run: './models/sister_a-run.glb', height: 1.62, human: true},
+  {id: 'sister_b', label: 'Sister B (80K HQ)', sub: 'Wave 1 · UCF Party Fit · 80K Hero · 4K PBR', glb: './models/sister_b.glb', walk: './models/sister_b-walk.glb', run: './models/sister_b-run.glb', height: 1.66, human: true},
   {id: 'julia', label: 'Julia', sub: 'Main Crew · Poolside · 4K PBR', glb: './models/julia.glb', walk: './models/julia-walk.glb', run: './models/julia-run.glb', height: 1.68, human: true},
   {id: 'grizzly', label: 'Grizzly', sub: 'House Dog · 61-Bone Quadruped', glb: './models/grizzly.glb', walk: null, run: null, height: 0.78, human: false},
 ];

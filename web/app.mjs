@@ -228,6 +228,31 @@ const CAST_SPECS = [
     pos: [2.8, 0.10, -11.6], rotY: Math.PI + 0.16, phase: 0.22,
     waypoints: [[2.8, 0.10, -11.6], [3.6, 0.10, -13.8], [0.8, 0.10, -14.4]],
   },
+  {
+    id: 'crew_guy3', label: 'Guy #3 (Navy Henley)', sub: 'Wave 2 80K · Garage Beer Pong North', height: 1.80,
+    pos: [8.6, 0.20, 0.55], rotY: 0, phase: 0.18,
+    waypoints: [[8.6, 0.20, 0.55], [7.7, 0.20, 0.95], [8.6, 0.20, 0.55]],
+  },
+  {
+    id: 'crew_guy6', label: 'Guy #6 (Slate Tee)', sub: 'Wave 2 80K · Garage Beer Pong South', height: 1.82,
+    pos: [8.6, 0.20, 4.25], rotY: Math.PI, phase: 0.65,
+    waypoints: [[8.6, 0.20, 4.25], [9.4, 0.20, 3.85], [8.6, 0.20, 4.25]],
+  },
+  {
+    id: 'crew_guy5', label: 'Guy #5 (Beard & Glasses)', sub: 'Wave 2 80K · Living Room DJ Booth', height: 1.83,
+    pos: [0.35, 0.20, -3.55], rotY: Math.PI, phase: 0.40,
+    waypoints: [[0.35, 0.20, -3.55], [-0.45, 0.20, -3.45], [0.95, 0.20, -3.55]],
+  },
+  {
+    id: 'crew_girl2', label: 'Girl #2 (Cream Halter)', sub: 'Wave 2 80K · Kitchen / Living Arch', height: 1.65,
+    pos: [2.05, 0.20, -2.55], rotY: -Math.PI * 0.42, phase: 0.52,
+    waypoints: [[2.05, 0.20, -2.55], [2.45, 0.20, -3.75], [1.85, 0.20, -2.15]],
+  },
+  {
+    id: 'crew_guy4', label: 'Guy #4 (Off-White Shirt)', sub: 'Wave 2 80K · Huge 2F Balcony', height: 1.78,
+    pos: [-1.4, 3.40, -8.55], rotY: Math.PI, phase: 0.29,
+    waypoints: [[-1.4, 3.40, -8.55], [1.6, 3.40, -8.65], [-3.8, 3.40, -8.55]],
+  },
 ];
 
 const castActors = new Map();
