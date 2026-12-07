@@ -15,6 +15,7 @@ import {createPartyPassController} from './party-pass.mjs';
 import {createPartyTimeline} from './party-timeline.mjs';
 import {createNpcChatEngine} from './npc-chat.mjs';
 import {NIGHT_SLOTS, INITIAL_MESSAGES, reactionMessagesForAction, evaluateNightEnding} from './group-chat.mjs';
+import {createDirector3DBridge} from './director-bridge.mjs';
 
 const qs = new URLSearchParams(location.search);
 if (qs.get('clean') === '1') document.body.classList.add('clean');
@@ -22,10 +23,10 @@ const manualMode = qs.get('manual') === '1';
 const audio = createAudioEngine();
 const partyTimeline = createPartyTimeline();
 
-// Dynamic import of shared Consequence Director core (works both under Node server & static Netlify preview)
-const {createInitialState, evaluateConsequence} = await import(
-  location.pathname.includes('/web/') ? '../server/director-core.mjs' : './shared/director-core.mjs'
-).catch(() => import('./director-core.mjs'));
+// Dynamic import of shared Consequence Director core (works under /3d/, legacy server, and static Netlify preview)
+const {createInitialState, evaluateConsequence} = await import('./director-core.mjs')
+  .catch(() => import('./shared/director-core.mjs'))
+  .catch(() => import('../server/director-core.mjs'));
 
 // --- Renderer setup (ACES Filmic + sRGB + Shadows) ---
 const canvas = document.getElementById('gl');
@@ -43,21 +44,38 @@ renderer.toneMappingExposure = 0.90;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
+const isSoftwareGl = (() => {
+  try {
+    const gl = renderer.getContext();
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    const name = `${gl.getParameter(gl.RENDERER) || ''} ${dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '' : ''}`;
+    return /swiftshader|llvmpipe|software/i.test(name);
+  } catch {
+    return false;
+  }
+})();
+if (isSoftwareGl) {
+  renderer.setPixelRatio(1);
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
+}
+
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 160);
 
-const world = buildKnightHouseScene(scene, renderer);
-
-// --- Load Cast Seed + Friday Night Scenes + Hydrate State ---
+// --- Load Cast Seed + Friday Night Scenes + Hydrate State (before queueing 3D prop/texture downloads) ---
 const STATE_KEY = 'knight_house_state_v1';
 let apiAvailable = false;
 let castSeed = null;
 let fridayScenes = [];
 let gameState = null;
+let directorBridge = null;
 
 async function initBackend() {
   try {
-    const sRes = await fetch('./data/friday_night_scenes.json').catch(() => fetch('/data/friday_night_scenes.json'));
+    const sRes = await fetch('./friday_night_scenes.json')
+      .then((r) => (r.ok ? r : fetch('./data/friday_night_scenes.json')))
+      .then((r) => (r.ok ? r : fetch('/data/friday_night_scenes.json')));
     if (sRes?.ok) {
       const sp = await sRes.json();
       fridayScenes = sp.scenes || [];
@@ -67,17 +85,20 @@ async function initBackend() {
     const r = await fetch('/api/state', {cache: 'no-store'});
     if (r.ok) {
       const data = await r.json();
-      apiAvailable = true;
-      gameState = data.state;
-      const cRes = await fetch('/data/cast_seed.json');
-      castSeed = await cRes.json();
-      for (const pin of data.pins || []) world.addPinMarker(pin);
-      return;
+      if (data?.state?.relationships) {
+        apiAvailable = true;
+        gameState = data.state;
+        const cRes = await fetch('/data/cast_seed.json').catch(() => fetch('./cast_seed.json'));
+        castSeed = await cRes.json();
+        return data.pins || [];
+      }
     }
   } catch {
-    // Static Netlify / standalone mode
+    // Static Netlify / standalone or Consequence Director server mode
   }
-  const cRes = await fetch('./data/cast_seed.json').catch(() => fetch('/data/cast_seed.json'));
+  const cRes = await fetch('./cast_seed.json')
+    .catch(() => fetch('./data/cast_seed.json'))
+    .catch(() => fetch('/data/cast_seed.json'));
   castSeed = await cRes.json();
   try {
     const saved = JSON.parse(localStorage.getItem(STATE_KEY) || 'null');
@@ -85,10 +106,14 @@ async function initBackend() {
   } catch {
     gameState = createInitialState(castSeed);
   }
+  return [];
 }
 
-await initBackend();
+const initialPins = await initBackend();
 if (!Array.isArray(gameState.completedScenes)) gameState.completedScenes = [];
+
+const world = buildKnightHouseScene(scene, renderer);
+for (const pin of initialPins) world.addPinMarker(pin);
 world.syncClutter(gameState.clutter || []);
 
 // --- Procedural Ground Contact Shadows (grounds all 11 Cast + Grizzly cleanly on grass/patio/wood/epoxy) ---
@@ -379,7 +404,9 @@ for (const spec of CAST_SPECS) {
   actor.group.name = `${spec.label} (3D Cast)`;
   actor.group.position.set(...spec.pos);
   actor.group.rotation.y = spec.rotY;
-  actor.group.add(makeContactShadow(0.44));
+  actor.shadow = makeContactShadow(0.44);
+  actor.shadow.visible = false;
+  actor.group.add(actor.shadow);
   scene.add(actor.group);
   castActors.set(spec.id, actor);
 }
@@ -452,6 +479,7 @@ async function loadActor(actor) {
     actor.baseY = model.position.y;
     actor.baseScale = scale;
     actor.loaded = true;
+    if (actor.shadow) actor.shadow.visible = true;
     actor.modelStats = {tris: Math.round(tris), bones};
     world.pickables.push(model);
 
@@ -475,10 +503,14 @@ async function loadActor(actor) {
   }
 }
 
-// Stagger actor loading cleanly so iPhone Safari never spikes decode memory
+// Stagger actor loading cleanly so iPhone Safari & CPU renderers never spike decode memory or block UI clicks
 (async () => {
+  let count = 0;
   for (const actor of castActors.values()) {
+    if (isSoftwareGl && count >= 5) break;
+    await new Promise((r) => setTimeout(r, isSoftwareGl ? 160 : 30));
     await loadActor(actor);
+    count++;
   }
 })();
 
@@ -874,7 +906,9 @@ const pongGame = createBeerPongGame({
       detail: `Best run ${pongBest}/6 at 14431 Stamford Cir.`,
       color: '#38e8ff',
     });
-    if (cupsSunk >= 2) {
+    if (directorBridge?.isActive()) {
+      await directorBridge.reportBeerPong({won, cupsLeft: Math.max(0, 6 - cupsSunk), streak: cupsSunk >= 4 ? 3 : 1});
+    } else if (cupsSunk >= 2) {
       await sendEvent({actionType: 'beer_pong_challenge', targetId: 'trevor'});
     }
     showToast(
@@ -949,7 +983,9 @@ const djMixer = createDjMixer({
       detail: `Best beat-drop combo ${bestCombo}x on the Living Room booth.`,
       color: kelseyTriggered ? '#ff3d7f' : '#a98bff',
     });
-    if (kelseyTriggered) {
+    if (directorBridge?.isActive()) {
+      await directorBridge.reportDjSet({avgEnergy: hype, trainwrecks: kelseyTriggered ? 2 : 0});
+    } else if (kelseyTriggered) {
       await sendEvent({actionType: 'crank_bass', targetId: 'kelsey'});
     } else {
       gameState.meters.partyEnergy = Math.min(100, (gameState.meters.partyEnergy || 42) + Math.round(hype * 0.25));
@@ -1173,7 +1209,7 @@ function updateSpeechBubbles() {
   const H = window.innerHeight;
   const candidates = [];
   for (const actor of castActors.values()) {
-    if (!actor.loaded) continue;
+    if (!actor.loaded || !actor.group.visible) continue;
     const dist = player.pos.distanceTo(actor.group.position);
     if (dist > 6.2 || Math.abs(player.pos.y - (actor.group.position.y + 1.5)) > 2.2) continue;
     _projVec.set(actor.group.position.x, actor.group.position.y + (actor.height || 1.72) + 0.22, actor.group.position.z);
@@ -1182,9 +1218,11 @@ function updateSpeechBubbles() {
     const sx = (_projVec.x * 0.5 + 0.5) * W;
     const sy = (-_projVec.y * 0.5 + 0.5) * H;
     if (sx < 40 || sx > W - 40 || sy < 115 || sy > H - 115) continue;
+    const live = directorBridge?.getSpeechForActor(actor.id);
     const rumor = gossipEngine.getRumorForActor(actor.id);
-    const quip = rumor || (CAST_QUIPS[actor.id] || (() => 'Go Knights!'))();
-    candidates.push({id: actor.id, name: actor.label.split(' (')[0], text: quip, sx, sy, dist, isDog: false});
+    const quip = live?.text || rumor || (CAST_QUIPS[actor.id] || (() => 'Go Knights!'))();
+    const dispName = live?.name || actor.directorName || actor.label.split(' (')[0];
+    candidates.push({id: actor.id, name: dispName, text: quip, sx, sy, dist: live ? dist * 0.35 : dist, isDog: false});
   }
   if (grizzly.loaded) {
     const gDist = player.pos.distanceTo(grizzly.group.position);
@@ -1720,6 +1758,24 @@ function updateProximityInteract() {
 
 async function sendEvent(packet) {
   let ev;
+  if (directorBridge?.isActive()) {
+    const ans = await directorBridge.sendReaction(packet.actionType, packet.targetId);
+    if (ans?.reaction) {
+      if (packet.actionType === 'pet_grizzly' || packet.actionType === 'toss_treat') audio.sfxBark();
+      if (packet.actionType === 'toss_treat') {
+        grizzly.zoomieTimer = 6.5;
+        setGrizzlyAnim('Run');
+      }
+      showToast(
+        ans.reaction.speakerId || packet.targetId || 'Knight House',
+        ans.reaction.dialogue || 'Reaction logged in the house.',
+        'Live Consequence Director',
+        packet.actionType.toUpperCase(),
+      );
+      if (drawerOpen) renderDrawer();
+      return ans.reaction;
+    }
+  }
   if (apiAvailable) {
     try {
       const r = await fetch('/api/event', {
@@ -2437,7 +2493,8 @@ function stepFrame(dt) {
 }
 
 function animate(now) {
-  requestAnimationFrame(animate);
+  if (isSoftwareGl) setTimeout(() => requestAnimationFrame(animate), 320);
+  else requestAnimationFrame(animate);
   const dt = Math.min(0.05, (now - prevTime) / 1000);
   prevTime = now;
   if (!pinDebugger.paused) stepFrame(dt);
@@ -2457,8 +2514,22 @@ window.addEventListener('resize', () => {
   renderer.render(scene, camera);
 });
 
+directorBridge = createDirector3DBridge({
+  castActors,
+  grizzly,
+  setGrizzlyAnim,
+  world,
+  setLighting,
+  updateMetersUI,
+  pushChatMessages,
+  showToast,
+  getGameState: () => gameState,
+});
+directorBridge.connect();
+
 // Deterministic verification hooks for headless renders
 window.__kh = {
+  directorBridge,
   setLighting,
   jumpToRoom,
   setPose(x, y, z, lx, ly, lz) {

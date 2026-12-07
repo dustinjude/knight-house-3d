@@ -1,0 +1,273 @@
+{
+  "version": "1.0.0",
+  "night": "Friday · Fall Semester · 14431 Stamford Cir",
+  "scenes": [
+    {
+      "id": "scene_garage_pong",
+      "title": "3-Car Garage · Beer Pong Showdown",
+      "room": "F1_Garage3Car",
+      "station": "Beer_Pong",
+      "actorIds": ["crew_guy3", "crew_guy6"],
+      "speaker": "Trevor & Taran's Table",
+      "prompt": "Two cups left on the garage pong table. The whole garage is watching—sink the bounce shot for bragging rights or play it safe?",
+      "choices": [
+        {
+          "id": "pong_bounce",
+          "label": "Call a high-arc bounce shot (2 cups)",
+          "tag": "+18 Party · +8 Heat",
+          "actionType": "beer_pong_challenge",
+          "targetId": "trevor",
+          "response": "DEAD CENTER! Both cups clear off the back edge—the garage erupts and Solo cups go flying onto the concrete.",
+          "deltas": {"partyEnergy": 18, "houseHeat": 8, "campusRep": 9, "trust": 10, "drama": 4}
+        },
+        {
+          "id": "pong_safe",
+          "label": "Play the safe single cup & keep it clean",
+          "tag": "+8 Party · -2 Heat",
+          "actionType": "custom_say",
+          "targetId": "trevor",
+          "response": "Clean swish, zero spill. Everybody respects the clutch form and Kelsey doesn't even hear it from upstairs.",
+          "deltas": {"partyEnergy": 8, "houseHeat": -2, "campusRep": 4, "trust": 6, "drama": -2}
+        },
+        {
+          "id": "pong_trash_talk",
+          "label": "Bet next game on a 1 AM Knight's Pub tab",
+          "tag": "+14 Party · +10 Drama",
+          "actionType": "beer_pong_challenge",
+          "targetId": "taran",
+          "response": "Taran slams his palm on the table: \"Locked in! Loser covers first round off Alafaya tonight!\"",
+          "deltas": {"partyEnergy": 14, "houseHeat": 6, "campusRep": 7, "trust": 5, "drama": 10}
+        }
+      ]
+    },
+    {
+      "id": "scene_dj_booth",
+      "title": "Main Living Room · DJ Booth Aux War",
+      "room": "F1_MainLiving",
+      "station": "DJ_Booth",
+      "actorIds": ["crew_guy5"],
+      "speaker": "Living Room DJ Booth (Roddy)",
+      "prompt": "The living room is packing out near the lanai sliders. Roddy hovers his hand over the sub gain: \"We going full 11 PM rager or keeping Kelsey's HOA blood pressure down?\"",
+      "choices": [
+        {
+          "id": "dj_crank",
+          "label": "Slam the bass to 100% — turn 14431 into a club",
+          "tag": "+22 Party · +18 Heat · Kelsey Warning",
+          "actionType": "crank_bass",
+          "targetId": "roddy",
+          "response": "Subwoofer rattles the sliding glass doors! The whole house jumps, while Kelsey glares down from the 2F atrium railing.",
+          "deltas": {"partyEnergy": 22, "houseHeat": 18, "campusRep": 10, "trust": 7, "drama": 10},
+          "setLighting": "11PM_Rager_Night"
+        },
+        {
+          "id": "dj_golden",
+          "label": "Drop a smooth UCF golden-hour throwbacks mix",
+          "tag": "+12 Party · -4 Heat",
+          "actionType": "custom_say",
+          "targetId": "roddy",
+          "response": "Groove locks in perfectly—people spill onto the lanai singing along without waking University Estates.",
+          "deltas": {"partyEnergy": 12, "houseHeat": -4, "campusRep": 6, "trust": 8, "drama": -3}
+        },
+        {
+          "id": "dj_handoff",
+          "label": "Pass the aux to Dustin's other friend group",
+          "tag": "+14 Party · Cross-Group Boost",
+          "actionType": "custom_say",
+          "targetId": "melanie",
+          "response": "Melanie queues an instant crowd-pleaser—both friend groups merge on the living room rug.",
+          "deltas": {"partyEnergy": 14, "houseHeat": 4, "campusRep": 8, "trust": 10, "drama": 2}
+        }
+      ]
+    },
+    {
+      "id": "scene_kitchen_invite",
+      "title": "Kitchen Granite Island · The Two-Circle Text",
+      "room": "F1_Kitchen",
+      "station": "Kitchen_Bar",
+      "actorIds": ["crew_girl2"],
+      "speaker": "Kitchen Island (Group Chat Ping)",
+      "prompt": "Your phone lights up on the giallo granite island—Melanie, Lianna, Izzy, Timmy, Gabe & Rachel (#2) are 4 minutes away on Alafaya Trail asking for the gate code.",
+      "choices": [
+        {
+          "id": "invite_all",
+          "label": "Send the Stamford Cir pin — bring everybody over!",
+          "tag": "+24 Guests · Cross-Group Active",
+          "actionType": "invite_dustin_group",
+          "targetId": "melanie",
+          "response": "Driveway fills up fast (Golf, M3, FJ & '90s sedan lined up tight). Both friend circles are now under one roof!",
+          "deltas": {"partyEnergy": 18, "houseHeat": 12, "campusRep": 9, "trust": 10, "drama": 12}
+        },
+        {
+          "id": "invite_warn_kelsey",
+          "label": "Check with Kelsey first & ask them to park on the street",
+          "tag": "+12 Guests · +8 Kelsey Trust",
+          "actionType": "custom_say",
+          "targetId": "kelsey",
+          "response": "Kelsey smiles: \"Thank you for actually asking—keep everyone off the grass and they're totally welcome.\"",
+          "deltas": {"partyEnergy": 10, "houseHeat": -4, "campusRep": 5, "trust": 10, "drama": -4}
+        },
+        {
+          "id": "invite_later",
+          "label": "Tell them to swing by after 10 PM once pong clears",
+          "tag": "+6 Party · Calm Pacing",
+          "actionType": "custom_say",
+          "targetId": "melanie",
+          "response": "Melanie replies: \"Bet, grabbing snacks at Wawa on University Blvd first.\"",
+          "deltas": {"partyEnergy": 6, "houseHeat": -2, "campusRep": 3, "trust": 4, "drama": 0}
+        }
+      ]
+    },
+    {
+      "id": "scene_lanai_sisters",
+      "title": "Screened Lanai · Melanie & Lianna Sister Alliance",
+      "room": "F1_ScreenedLanai",
+      "station": "Backyard_Party",
+      "actorIds": ["sister_a", "sister_b", "crew_girl1"],
+      "speaker": "Backyard Patio (Sister Alliance)",
+      "prompt": "Tension spikes on the travertine deck—somebody from the main crew made a snarky comment about your other friend group. Both sisters look straight at you.",
+      "choices": [
+        {
+          "id": "back_sisters",
+          "label": "Back Melanie & Lianna publicly — shut the drama down",
+          "tag": "+14 Sister Loyalty · -8 Drama",
+          "actionType": "custom_say",
+          "targetId": "lianna",
+          "response": "Both sisters immediately relax and give you a grateful nod—the Sister Alliance has your back all night.",
+          "deltas": {"partyEnergy": 6, "houseHeat": -4, "campusRep": 7, "trust": 14, "drama": -8}
+        },
+        {
+          "id": "defuse_drinks",
+          "label": "Crack a joke & hand both sides cold drinks from the cooler",
+          "tag": "+10 Party · -10 Drama",
+          "actionType": "custom_say",
+          "targetId": "melanie",
+          "response": "Classic social-bridge move—everyone laughs it off and heads back toward the firepit together.",
+          "deltas": {"partyEnergy": 10, "houseHeat": -6, "campusRep": 10, "trust": 9, "drama": -10}
+        },
+        {
+          "id": "stay_out",
+          "label": "Brush it off and stay neutral",
+          "tag": "+16 Drama · Sister Alliance Friction",
+          "actionType": "cross_group_clash",
+          "targetId": "lianna",
+          "response": "Melanie folds her arms: \"Seriously, Dustin? You invited us here.\" Both sisters cool off toward you.",
+          "deltas": {"partyEnergy": 4, "houseHeat": 12, "campusRep": -5, "trust": -10, "drama": 16}
+        }
+      ]
+    },
+    {
+      "id": "scene_movie_room",
+      "title": "Floor 2 Movie Room · 120\" Projector Chill",
+      "room": "F2_MovieRoom",
+      "station": "Projector_Theater",
+      "actorIds": ["crew_guy1", "crew_guy2"],
+      "speaker": "Upstairs 120\" Projector Theater",
+      "prompt": "Upstairs past the open atrium, the dark acoustic Movie Room is a quiet oasis. What do you throw on the 120-inch projector?",
+      "choices": [
+        {
+          "id": "movie_ucf_highlights",
+          "label": "Throw on UCF Bounce House football highlights",
+          "tag": "+12 Party · +8 Campus Rep",
+          "actionType": "custom_say",
+          "targetId": "jason",
+          "response": "Half the upstairs hallway wanders in cheering at the 2017 Peach Bowl clips—zero HOA noise complaints!",
+          "deltas": {"partyEnergy": 12, "houseHeat": -4, "campusRep": 8, "trust": 8, "drama": -4}
+        },
+        {
+          "id": "movie_mario_kart",
+          "label": "Boot up 4-player late-night couch racing",
+          "tag": "+10 Trust · -8 Heat",
+          "actionType": "custom_say",
+          "targetId": "roddy",
+          "response": "Friendly trash talk fills the recliners—Kelsey appreciates people moving indoors off the patio.",
+          "deltas": {"partyEnergy": 8, "houseHeat": -8, "campusRep": 5, "trust": 10, "drama": -6}
+        },
+        {
+          "id": "movie_deep_talk",
+          "label": "Dim the room for a real 1-on-1 catch-up",
+          "tag": "+14 Trust · -10 Drama",
+          "actionType": "custom_say",
+          "targetId": "kelsey",
+          "response": "Away from the bass downstairs, you lock in real loyalty that carries across the whole semester.",
+          "deltas": {"partyEnergy": 2, "houseHeat": -10, "campusRep": 3, "trust": 14, "drama": -10}
+        }
+      ]
+    },
+    {
+      "id": "scene_2f_balcony",
+      "title": "Huge 2F Balcony · Midnight SR-528 Decision",
+      "room": "F2_HugeBalcony",
+      "station": "Balcony_Hangout",
+      "actorIds": ["crew_guy4"],
+      "speaker": "2F Balcony Overlooking Live Oaks",
+      "prompt": "Warm Orlando breeze through the Spanish moss. Your crew leans on the balcony rail: \"Do we rally a spontaneous 1 AM Cocoa Beach sunrise run down SR-528, or lock in here?\"",
+      "choices": [
+        {
+          "id": "balcony_cocoa",
+          "label": "Call the SR-528 Cocoa Beach Pier sunrise run!",
+          "tag": "+16 Party · +11 Rep · Road Trip Ripple",
+          "actionType": "spontaneous_road_trip",
+          "targetId": "taran",
+          "response": "Keys jingle instantly—FJ Cruiser and BMW M3 pack up with coolers for a legendary 45-minute Beachline sprint!",
+          "deltas": {"partyEnergy": 16, "houseHeat": -6, "campusRep": 11, "trust": 11, "drama": 2}
+        },
+        {
+          "id": "balcony_cleanup",
+          "label": "Rally everyone for a 5-minute patio reset first",
+          "tag": "-18 Heat · +14 Kelsey Patience",
+          "actionType": "cleanup_mess",
+          "targetId": "kelsey",
+          "response": "Trash bags clear the travertine in 3 minutes flat. Kelsey's stress melts away: \"You guys are the best.\"",
+          "deltas": {"partyEnergy": -4, "houseHeat": -18, "campusRep": 5, "trust": 14, "drama": -10}
+        },
+        {
+          "id": "balcony_sunset",
+          "label": "Stay on the balcony & soak up golden hour over the oaks",
+          "tag": "+6 Trust · Chill Vibes",
+          "actionType": "custom_say",
+          "targetId": "jason",
+          "response": "Golden sky fades into purple over East Orlando—peak college night energy at 14431 Stamford Cir.",
+          "deltas": {"partyEnergy": 6, "houseHeat": -5, "campusRep": 4, "trust": 8, "drama": -5}
+        }
+      ]
+    },
+    {
+      "id": "scene_grizzly",
+      "title": "Backyard Patio · Grizzly the House Dog",
+      "room": "F1_ScreenedLanai",
+      "station": "Grizzly",
+      "actorIds": ["grizzly"],
+      "speaker": "Grizzly (70-lb Golden/Lab Mix)",
+      "prompt": "Grizzly trots over with his tail wagging like a helicopter, eyeing the snack tray by the lanai sliders.",
+      "choices": [
+        {
+          "id": "grizzly_pet",
+          "label": "Give Grizzly big ear scratches",
+          "tag": "+8 Trust · -4 Drama · Instant Mood Boost",
+          "actionType": "pet_grizzly",
+          "targetId": "grizzly",
+          "response": "Grizzly leans all 70 lbs against your shins. Everyone nearby immediately melts and smiles.",
+          "deltas": {"partyEnergy": 5, "houseHeat": -4, "campusRep": 2, "trust": 8, "drama": -4}
+        },
+        {
+          "id": "grizzly_treat",
+          "label": "Toss a high-arc treat across the travertine patio",
+          "tag": "+10 Party · Grizzly Zoomies!",
+          "actionType": "toss_treat",
+          "targetId": "grizzly",
+          "response": "MID-AIR SNATCH! Grizzly hits full turbo zoomies around the patio firepit while the crew cheers!",
+          "deltas": {"partyEnergy": 10, "houseHeat": 2, "campusRep": 4, "trust": 10, "drama": 0}
+        },
+        {
+          "id": "grizzly_guard",
+          "label": "Check the front gate so Grizzly stays safe inside",
+          "tag": "+10 Kelsey Trust · -6 Heat",
+          "actionType": "custom_say",
+          "targetId": "kelsey",
+          "response": "Kelsey catches you latching the backyard fence: \"Seriously appreciate you looking out for him.\"",
+          "deltas": {"partyEnergy": 2, "houseHeat": -6, "campusRep": 2, "trust": 10, "drama": -4}
+        }
+      ]
+    }
+  ]
+}
