@@ -4,26 +4,32 @@
 export const DIRECTOR_TO_ACTOR = {
   julia: 'julia',
   melanie: 'sister_a',
-  lianna: 'sister_b',
-  kelsey: 'crew_girl2',
-  taran: 'crew_guy2',
+  lianna: 'hero_lianna',
+  kelsey: 'hero_kelsey',
+  taran: 'hero_taran',
   jason: 'crew_guy4',
   chance: 'crew_guy3',
   somaya: 'crew_girl6',
-  sara: 'crew_girl4',
+  sara: 'hero_sara',
+  amanda: 'crew_girl4',
   trevor: 'crew_guy8',
   roddy: 'crew_guy5',
   johannes: 'crew_guy7',
   dustin: 'crew_guy9',
   leah: 'crew_girl3',
-  izzy: 'crew_girl1',
+  izzy: 'hero_izzy',
   caroline: 'crew_girl5',
   adriana: 'crew_girl7',
   lisa: 'crew_girl8',
   camille: 'crew_girl9',
   celeste: 'crew_girl10',
-  mikey: 'crew_guy6',
+  mikey: 'hero_mikey',
   ryan: 'crew_guy1',
+  alysia: 'crew_girl2',
+  joey: 'crew_guy2',
+  brittany: 'crew_girl1',
+  sean: 'crew_guy6',
+  timmy: 'sister_b',
 };
 
 export const ACTOR_TO_DIRECTOR = Object.fromEntries(
@@ -318,8 +324,13 @@ export function createDirector3DBridge({
       setLighting(preset);
     }
 
-    // Sync persistent 3D house clutter from world.mess
+    // Sync persistent 3D house clutter & Wanted Heat / Sheriff Strobes from live world
     world.syncClutter(clutterForMess(view.world?.mess ?? 0));
+    const wh = Number(view.world?.houseHeat ?? 0);
+    const wd = Number(view.world?.drama ?? 0);
+    let stars = wh >= 80 ? 5 : wh >= 62 ? 4 : wh >= 44 ? 3 : wh >= 24 ? 2 : wh >= 10 ? 1 : 0;
+    if (wd >= 75 && stars < 4) stars = Math.min(4, stars + 1);
+    world?.setHeatLevel?.({ stars, houseHeat: wh, drama: wd });
 
     // Sync 3D cast visibility & labels from live cast / scenario.present
     const castById = new Map((view.cast || []).map((c) => [c.id, c]));
@@ -495,6 +506,17 @@ export function createDirector3DBridge({
           grizzly.zoomieTimer = 5.0;
           setGrizzlyAnim?.('Run');
         }
+      } else if (msg.khDirector === 'heat_level') {
+        world?.setHeatLevel?.(msg);
+      } else if (msg.khDirector === 'heat_check_result') {
+        if (msg.outcome === 'win') world?.pulseDjLights?.();
+        const label = msg.mode === 'bluff' ? 'Porch Bluff' : msg.mode === 'leak' ? 'Receipt Intercept' : 'Stunt Dare';
+        showToast(
+          msg.outcome === 'win' ? `${label} Clutched ⚡` : `${label} Backfired 🚨`,
+          msg.outcome === 'win' ? 'House crew kept cool under pressure.' : 'Heat spiked on the block—watch the curb.',
+          'Heat Check',
+          msg.tier === 'crit' ? 'GOLD CRIT' : msg.outcome === 'win' ? 'PASS' : 'BUST',
+        );
       }
     });
   }

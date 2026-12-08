@@ -1037,6 +1037,17 @@ export function buildKnightHouseScene(scene, renderer) {
     interiorLights.push(il);
   }
 
+  let heatState = { stars: 0, houseHeat: 0, drama: 0 };
+  const policeRedLight = new THREE.PointLight(0xff1b3a, 0, 28);
+  policeRedLight.position.set(4.2, 2.1, 15.8);
+  root.add(policeRedLight);
+  const policeBlueLight = new THREE.PointLight(0x1b7cff, 0, 28);
+  policeBlueLight.position.set(6.4, 2.1, 15.8);
+  root.add(policeBlueLight);
+  const dramaSpotLight = new THREE.PointLight(0xff2a6d, 0, 20);
+  dramaSpotLight.position.set(-1.0, 4.4, -10.5);
+  root.add(dramaSpotLight);
+
   // Florida Queen Palms
   const palms = [];
   for (const [idx, px, pz] of [[1, -10.2, 13.0], [2, 14.4, -15.5], [3, -13.2, -16.2]]) {
@@ -1567,6 +1578,24 @@ export function buildKnightHouseScene(scene, renderer) {
       }
       confettiGeo.attributes.position.needsUpdate = true;
     }
+
+    // 3+ Star Wanted Sheriff Cruiser Red/Blue Curb Strobes + Backyard Drama Spotlight
+    const stars = Number(heatState.stars || 0);
+    if (stars >= 3 || Number(heatState.houseHeat || 0) >= 44) {
+      const phase = Math.sin(elapsed * 14.5) > 0;
+      const amp = stars >= 5 ? 6.5 : stars >= 4 ? 4.8 : 2.6;
+      policeRedLight.intensity = phase ? amp : 0.15;
+      policeBlueLight.intensity = phase ? 0.15 : amp;
+    } else {
+      policeRedLight.intensity = 0;
+      policeBlueLight.intensity = 0;
+    }
+    const dramaVal = Number(heatState.drama || 0);
+    if (dramaVal >= 55) {
+      dramaSpotLight.intensity = ((dramaVal - 45) / 55) * (1.2 + Math.sin(elapsed * 3.6) * 0.45);
+    } else {
+      dramaSpotLight.intensity = 0;
+    }
   }
 
   return {
@@ -1581,6 +1610,13 @@ export function buildKnightHouseScene(scene, renderer) {
     syncForensicEvidence,
     addPinMarker,
     updateEnvironment,
+    setHeatLevel(next = {}) {
+      heatState = {
+        stars: Number(next.stars ?? heatState.stars ?? 0),
+        houseHeat: Number(next.houseHeat ?? heatState.houseHeat ?? 0),
+        drama: Number(next.drama ?? heatState.drama ?? 0),
+      };
+    },
     pulseDjLights,
     setCutaway,
     getCutaway: () => cutawayMode,

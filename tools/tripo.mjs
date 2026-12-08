@@ -290,7 +290,7 @@ async function cmdRig({pos, flags}) {
 
 async function cmdRetarget({pos, flags}) {
   const input = pos[0] || flags.input;
-  const animation = flags.animation || 'preset:walk';
+  const animation = flags.animation || flags.anim || 'preset:walk';
   if (!input) throw new Error('Usage: retarget <rigTaskId> --animation preset:walk [--no-geo]');
 
   const noGeo = Boolean(flags['no-geo']);
@@ -353,16 +353,161 @@ async function cmdImage({pos, flags}) {
   console.log(JSON.stringify({task_id: taskId, credits_consumed: task.credits_consumed, cost_amount: task.cost_amount, ...artifacts}));
 }
 
+async function resolveInputRef(ref) {
+  const s = String(ref || '').trim();
+  if (!s) throw new Error('Empty input reference');
+  if (/^https?:\/\//i.test(s)) return s;
+  const abs = resolve(s);
+  if (existsSync(abs)) return uploadFile(abs);
+  return s;
+}
+
+function readPromptArg(flags) {
+  if (flags['prompt-file']) return readFileSync(resolve(flags['prompt-file']), 'utf8').trim();
+  return String(flags.prompt || '').trim();
+}
+
+function urlExt(url, fallback = '.png') {
+  if (/\.webp(\?|$)/i.test(url)) return '.webp';
+  if (/\.jpe?g(\?|$)/i.test(url)) return '.jpg';
+  if (/\.png(\?|$)/i.test(url)) return '.png';
+  return fallback;
+}
+
+async function cmdTextToImage({pos, flags}) {
+  const prompt = readPromptArg(flags) || pos.join(' ').trim();
+  if (!prompt) throw new Error('Usage: t2i --prompt "..." [--model seedream_v5] [--size 2048x2048] [--format jpeg|png] [--out dir] [--name file]');
+  const model = flags.model || 'seedream_v5';
+  const size = flags.size || '2048x2048';
+  const rawFmt = String(flags.format || 'jpeg').toLowerCase();
+  const output_format = rawFmt === 'jpg' ? 'jpeg' : rawFmt;
+  const body = {
+    prompt,
+    model,
+    size,
+    output_format,
+    ...(model.startsWith('seedream') ? {watermark: false} : {}),
+  };
+  if (flags.template) body.template = flags.template;
+
+  console.log(`[t2i] Submitting model=${model} size=${size} fmt=${output_format}`);
+  const created = await apiJson('/generation/text-to-image', {method: 'POST', body});
+  const taskId = created.data.task_id;
+  console.log(`[t2i] task_id=${taskId}`);
+  const task = await pollTask(taskId, 't2i');
+
+  const outDir = resolve(flags.out || 'models-raw/cast-refs');
+  mkdirSync(outDir, {recursive: true});
+  const name = flags.name || `tripo-t2i-${taskId.slice(0, 8)}`;
+  const metaPath = join(outDir, `${name}.tripo.json`);
+  writeFileSync(metaPath, JSON.stringify(task, null, 2));
+
+  const out = task.output || {};
+  const imageUrl = out.generated_image_url || out.image || out.generated_image;
+  if (!imageUrl) throw new Error(`t2i task ${taskId} returned no image URL: ${JSON.stringify(out)}`);
+  const ext = output_format === 'png' ? '.png' : '.jpg';
+  const imagePath = join(outDir, `${name}${ext}`);
+  const bytes = await downloadSignedUrl(imageUrl, imagePath);
+  console.log(`  Saved image -> ${imagePath} (${(bytes / 1024).toFixed(1)} KB)`);
+  console.log(JSON.stringify({task_id: taskId, imagePath, metaPath, credits_consumed: task.credits_consumed, cost_amount: task.cost_amount}));
+}
+
+async function cmdImageToImage({pos, flags}) {
+  const rawInputs = flags.inputs
+    ? String(flags.inputs).split(',').map(s => s.trim()).filter(Boolean)
+    : (flags.input || pos[0] ? [flags.input || pos[0]] : []);
+  if (!rawInputs.length) {
+    throw new Error('Usage: i2i --input a.jpg | --inputs a.jpg,b.jpg --prompt "..." [--model seedream_v5] [--size 1600x2400] [--format jpeg|png] [--out dir] [--name file]');
+  }
+  const prompt = readPromptArg(flags);
+  if (!prompt && !flags.template) throw new Error('i2i requires --prompt (or --prompt-file) unless --template is set');
+
+  const tokens = [];
+  for (const ref of rawInputs) tokens.push(await resolveInputRef(ref));
+
+  const model = flags.model || 'seedream_v5';
+  const size = flags.size || '1600x2400';
+  const rawFmt = String(flags.format || 'jpeg').toLowerCase();
+  const output_format = rawFmt === 'jpg' ? 'jpeg' : rawFmt;
+  const body = {
+    ...(tokens.length === 1 ? {input: tokens[0]} : {inputs: tokens}),
+    ...(prompt ? {prompt} : {}),
+    model,
+    size,
+    output_format,
+  };
+  if (flags.template) body.template = flags.template;
+
+  console.log(`[i2i] Submitting (${tokens.length} ref${tokens.length > 1 ? 's' : ''}) model=${model} size=${size} fmt=${output_format}`);
+  const created = await apiJson('/generation/image-to-image', {method: 'POST', body});
+  const taskId = created.data.task_id;
+  console.log(`[i2i] task_id=${taskId}`);
+  const task = await pollTask(taskId, 'i2i');
+
+  const outDir = resolve(flags.out || 'models-raw/cast-refs');
+  mkdirSync(outDir, {recursive: true});
+  const name = flags.name || `tripo-i2i-${taskId.slice(0, 8)}`;
+  const metaPath = join(outDir, `${name}.tripo.json`);
+  writeFileSync(metaPath, JSON.stringify(task, null, 2));
+
+  const out = task.output || {};
+  const imageUrl = out.generated_image_url || out.image || out.generated_image;
+  if (!imageUrl) throw new Error(`i2i task ${taskId} returned no image URL: ${JSON.stringify(out)}`);
+  const ext = output_format === 'png' ? '.png' : '.jpg';
+  const imagePath = join(outDir, `${name}${ext}`);
+  const bytes = await downloadSignedUrl(imageUrl, imagePath);
+  console.log(`  Saved image -> ${imagePath} (${(bytes / 1024).toFixed(1)} KB)`);
+  console.log(JSON.stringify({task_id: taskId, imagePath, metaPath, credits_consumed: task.credits_consumed, cost_amount: task.cost_amount}));
+}
+
+async function cmdImageToMultiview({pos, flags}) {
+  const rawInput = pos[0] || flags.input;
+  if (!rawInput) throw new Error('Usage: i2mv <frontImageOrToken> [--out models-raw/cast-refs] [--name w6_hero_mv]');
+  const tokenOrId = await resolveInputRef(rawInput);
+  console.log(`[i2mv] Submitting image-to-multiview for ${rawInput}`);
+  const created = await apiJson('/generation/image-to-multiview', {method: 'POST', body: {input: tokenOrId}});
+  const taskId = created.data.task_id;
+  console.log(`[i2mv] task_id=${taskId}`);
+  const task = await pollTask(taskId, 'i2mv');
+
+  const outDir = resolve(flags.out || 'models-raw/cast-refs');
+  mkdirSync(outDir, {recursive: true});
+  const name = flags.name || `tripo-mv-${taskId.slice(0, 8)}`;
+  const metaPath = join(outDir, `${name}.tripo.json`);
+  writeFileSync(metaPath, JSON.stringify(task, null, 2));
+
+  const mv = task.output?.generate_multiview_image || task.output || {};
+  const viewKeys = [
+    ['front', mv.front_view_url],
+    ['left', mv.left_view_url],
+    ['back', mv.back_view_url],
+    ['right', mv.right_view_url],
+  ];
+  const views = {};
+  for (const [k, url] of viewKeys) {
+    if (!url) continue;
+    const ext = urlExt(url, '.png');
+    const viewPath = join(outDir, `${name}-${k}${ext}`);
+    const bytes = await downloadSignedUrl(url, viewPath);
+    views[k] = viewPath;
+    console.log(`  Saved ${k} -> ${viewPath} (${(bytes / 1024).toFixed(1)} KB)`);
+  }
+  console.log(JSON.stringify({task_id: taskId, views, metaPath, credits_consumed: task.credits_consumed, cost_amount: task.cost_amount}));
+}
+
 async function main() {
   const [cmd, ...rest] = process.argv.slice(2);
   const parsed = parseFlags(rest);
   if (cmd === 'balance') return cmdBalance();
   if (cmd === 'upload') return cmdUpload(parsed);
+  if (cmd === 't2i') return cmdTextToImage(parsed);
+  if (cmd === 'i2i') return cmdImageToImage(parsed);
+  if (cmd === 'i2mv') return cmdImageToMultiview(parsed);
   if (cmd === 'image') return cmdImage(parsed);
   if (cmd === 'multiview') return cmdMultiview(parsed);
   if (cmd === 'rig') return cmdRig(parsed);
   if (cmd === 'retarget') return cmdRetarget(parsed);
-  throw new Error('Commands: balance | upload | image | multiview | rig | retarget');
+  throw new Error('Commands: balance | upload | t2i | i2i | i2mv | image | multiview | rig | retarget');
 }
 
 main().catch(err => {

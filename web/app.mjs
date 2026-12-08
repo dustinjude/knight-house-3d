@@ -381,6 +381,36 @@ const CAST_SPECS = [
     pos: [-5.6, 0.10, -13.8], rotY: Math.PI * 0.42, phase: 0.37,
     waypoints: [[-5.6, 0.10, -13.8], [-4.2, 0.10, -12.6], [-6.1, 0.10, -14.8]],
   },
+  {
+    id: 'hero_sara', label: 'Sara (Wave 6 H3.5 150K)', sub: 'Wave 6 Tripo H3.5 150K 4K · Poolside Hero', height: 1.67, rotYOffset: -Math.PI / 2, walkSpeed: 0.96, hasIdle: true,
+    pos: [1.4, 0.12, -13.2], rotY: Math.PI * 0.15, phase: 0.11,
+    waypoints: [[1.4, 0.12, -13.2], [3.0, 0.12, -11.4], [0.2, 0.12, -14.2]],
+  },
+  {
+    id: 'hero_kelsey', label: 'Kelsey (Wave 6 H3.5 150K)', sub: 'Wave 6 Tripo H3.5 150K 4K · House Mom Hero', height: 1.68, rotYOffset: -Math.PI / 2, walkSpeed: 0.96, hasIdle: true,
+    pos: [-2.4, 0.12, -11.8], rotY: -Math.PI * 0.25, phase: 0.35,
+    waypoints: [[-2.4, 0.12, -11.8], [-1.0, 0.12, -10.2], [-3.8, 0.12, -12.6]],
+  },
+  {
+    id: 'hero_taran', label: 'Taran (Wave 6 H3.5 150K)', sub: 'Wave 6 Tripo H3.5 150K 4K · House Dad Hero', height: 1.82, rotYOffset: -Math.PI / 2, walkSpeed: 0.98, hasIdle: true,
+    pos: [-3.2, 0.12, -14.4], rotY: Math.PI * 0.4, phase: 0.65,
+    waypoints: [[-3.2, 0.12, -14.4], [-1.5, 0.12, -15.4], [-4.6, 0.12, -13.6]],
+  },
+  {
+    id: 'hero_izzy', label: 'Izzy (Wave 6 H3.5 150K)', sub: 'Wave 6 Tripo H3.5 150K 4K · Wildcard Hero', height: 1.62, rotYOffset: -Math.PI / 2, walkSpeed: 1.0, hasIdle: true,
+    pos: [4.6, 0.12, -12.8], rotY: -Math.PI * 0.7, phase: 1.05,
+    waypoints: [[4.6, 0.12, -12.8], [5.8, 0.12, -14.0], [3.6, 0.12, -11.0]],
+  },
+  {
+    id: 'hero_mikey', label: 'Mikey (Wave 6 H3.5 150K)', sub: 'Wave 6 Tripo H3.5 150K 4K · Downtown Hero', height: 1.80, rotYOffset: -Math.PI / 2, walkSpeed: 0.97, hasIdle: true,
+    pos: [4.2, 0.12, -9.8], rotY: Math.PI * 0.85, phase: 1.45,
+    waypoints: [[4.2, 0.12, -9.8], [5.4, 0.12, -11.2], [2.6, 0.12, -9.2]],
+  },
+  {
+    id: 'hero_lianna', label: 'Lianna (Wave 6 H3.5 150K)', sub: 'Wave 6 Tripo H3.5 150K 4K · Late Night Hero', height: 1.66, rotYOffset: -Math.PI / 2, walkSpeed: 0.96, hasIdle: true,
+    pos: [-0.8, 0.12, -15.6], rotY: Math.PI * 0.05, phase: 1.85,
+    waypoints: [[-0.8, 0.12, -15.6], [1.0, 0.12, -16.4], [-2.2, 0.12, -14.8]],
+  },
 ];
 
 const castActors = new Map();
@@ -529,11 +559,16 @@ async function loadActor(actor) {
 }
 
 // Stagger actor loading cleanly so iPhone Safari & CPU renderers never spike decode memory or block UI clicks
+const forceAllCast = new URLSearchParams(location.search).get('allcast') === '1';
 (async () => {
+  const ordered = [
+    ...[...castActors.values()].filter((a) => a.id.startsWith('hero_')),
+    ...[...castActors.values()].filter((a) => !a.id.startsWith('hero_')),
+  ];
   let count = 0;
-  for (const actor of castActors.values()) {
-    if (isSoftwareGl && count >= 6) break;
-    await new Promise((r) => setTimeout(r, isSoftwareGl ? 160 : 30));
+  for (const actor of ordered) {
+    if (isSoftwareGl && !forceAllCast && count >= 6) break;
+    await new Promise((r) => setTimeout(r, isSoftwareGl ? 120 : 30));
     await loadActor(actor);
     count++;
   }
@@ -2922,6 +2957,7 @@ window.__kh = {
   setVenueBackdrop,
   setExploreMode,
   captureSnapData,
+  setHeatLevel(s) { world.setHeatLevel?.(s); },
   setPose(x, y, z, lx, ly, lz) {
     player.droneMode = false;
     world.setCutaway(0);

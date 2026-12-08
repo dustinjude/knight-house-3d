@@ -70,10 +70,11 @@ export function createSkinSystem(renderer) {
     return tex;
   }
 
+  const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const skinUniforms = {
     uSkinEnabled: {value: 1.0},
-    uSkinSSS: {value: 1.08},
-    uSkinSheen: {value: 0.17},
+    uSkinSSS: {value: 1.12},
+    uSkinSheen: {value: 0.14},
     uPartySheen: {value: 0.0},
     uPoreStrength: {value: 0.30},
     uPoreScale: {value: 48.0},
@@ -98,15 +99,21 @@ export function createSkinSystem(renderer) {
       aoMap: origMat.aoMap || null,
       roughness: origMat.roughness ?? 1.0,
       metalness: origMat.metalness ?? 1.0,
-      clearcoat: 0.17,
-      clearcoatRoughness: 0.44,
-      reflectivity: 0.48,
-      envMapIntensity: 0.85,
+      clearcoat: 0.14,
+      clearcoatRoughness: 0.48,
+      reflectivity: 0.44,
+      envMapIntensity: 0.80,
       side: origMat.side ?? THREE.FrontSide,
       skinning: Boolean(mesh.isSkinnedMesh),
       vertexTangents: hasVT,
     });
     if (pm.map) pm.map.encoding = THREE.sRGBEncoding;
+    for (const tex of [pm.map, pm.normalMap, pm.roughnessMap, pm.metalnessMap, pm.aoMap]) {
+      if (tex) {
+        tex.anisotropy = maxAniso;
+        tex.needsUpdate = true;
+      }
+    }
 
     pm.onBeforeCompile = shader => {
       Object.assign(shader.uniforms, skinUniforms);
