@@ -1,7 +1,7 @@
 [
   {
     "Name": "CrossGroupCollision",
-    "Trigger": "main_house_crew + dustin_other_group in same room",
+    "Trigger": "main_crew + dustin_crew in same room",
     "KelseyHeatDelta": 8,
     "PartyEnergyDelta": 15,
     "SisterAllianceCheck": true,

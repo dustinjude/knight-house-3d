@@ -36,10 +36,10 @@
     "InteractiveStation": ""
   },
   {
-    "Name": "F1_Bed6_Jason",
+    "Name": "F1_MasterDown_Somaya",
     "Floor": 1,
-    "Label": "Bedroom 6 (Jason)",
-    "OwnerId": "jason",
+    "Label": "Bedroom 2 · Downstairs Master (Somaya)",
+    "OwnerId": "somaya",
     "CenterCm": {
       "X": -700,
       "Y": -350,
@@ -134,7 +134,7 @@
   {
     "Name": "F1_ScreenedLanai",
     "Floor": 1,
-    "Label": "Screened Lanai & Backyard Patio",
+    "Label": "Screened Lanai & Backyard Firepit Patio",
     "OwnerId": "",
     "CenterCm": {
       "X": -80,
@@ -144,10 +144,10 @@
     "InteractiveStation": "Backyard_Party"
   },
   {
-    "Name": "F2_Master_Kelsey",
+    "Name": "F2_Master_KelseyTaran",
     "Floor": 2,
-    "Label": "Master Bedroom & Bath (Kelsey)",
-    "OwnerId": "kelsey",
+    "Label": "Bedroom 1 · Upstairs Master (Kelsey & Taran)",
+    "OwnerId": "kelsey,taran",
     "CenterCm": {
       "X": -680,
       "Y": -320,
@@ -168,28 +168,28 @@
     "InteractiveStation": "Projector_Theater"
   },
   {
-    "Name": "F2_Bed4_Roddy",
+    "Name": "F2_Bed3_Chance",
     "Floor": 2,
-    "Label": "Rear Bedroom 4 (Roddy)",
-    "OwnerId": "roddy",
+    "Label": "Bedroom 3 (Chance)",
+    "OwnerId": "chance",
+    "CenterCm": {
+      "X": 400,
+      "Y": -350,
+      "Z": 335
+    },
+    "InteractiveStation": ""
+  },
+  {
+    "Name": "F2_Bed4_Julia",
+    "Floor": 2,
+    "Label": "Bedroom 4 (Julia)",
+    "OwnerId": "julia",
     "CenterCm": {
       "X": 0,
       "Y": -350,
       "Z": 335
     },
     "InteractiveStation": "Balcony_Door"
-  },
-  {
-    "Name": "F2_Bed3_Dustin",
-    "Floor": 2,
-    "Label": "Rear-Right Corner Bedroom 3 (Dustin)",
-    "OwnerId": "dustin",
-    "CenterCm": {
-      "X": 400,
-      "Y": -350,
-      "Z": 335
-    },
-    "InteractiveStation": "Player_Room"
   },
   {
     "Name": "F2_HallBath",
@@ -204,10 +204,10 @@
     "InteractiveStation": ""
   },
   {
-    "Name": "F2_Bed5_Trevor",
+    "Name": "F2_Bed5_Jason",
     "Floor": 2,
-    "Label": "Mid-East Bedroom 5 (Trevor)",
-    "OwnerId": "trevor",
+    "Label": "Bedroom 5 (Jason)",
+    "OwnerId": "jason",
     "CenterCm": {
       "X": 420,
       "Y": 240,
@@ -216,10 +216,10 @@
     "InteractiveStation": ""
   },
   {
-    "Name": "F2_Bed2_Taran",
+    "Name": "F2_Bed6_Sara",
     "Floor": 2,
-    "Label": "Front-Right Corner Bedroom 2 (Taran)",
-    "OwnerId": "taran",
+    "Label": "Bedroom 6 (Sara)",
+    "OwnerId": "sara",
     "CenterCm": {
       "X": 420,
       "Y": 490,

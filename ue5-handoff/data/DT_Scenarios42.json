@@ -1,0 +1,422 @@
+[
+  {
+    "Name": "ambient_core",
+    "Title": "Around the house",
+    "Kind": "ambient",
+    "VenueId": "knight_house",
+    "UeLevel": "L_KnightHouse",
+    "bHosted": false,
+    "BeatCount": 86,
+    "ChoiceCount": 0
+  },
+  {
+    "Name": "ambient_people",
+    "Title": "The people in the chat",
+    "Kind": "ambient",
+    "VenueId": "knight_house",
+    "UeLevel": "L_KnightHouse",
+    "bHosted": false,
+    "BeatCount": 47,
+    "ChoiceCount": 0
+  },
+  {
+    "Name": "ambient_seasons",
+    "Title": "The calendar, coming",
+    "Kind": "ambient",
+    "VenueId": "knight_house",
+    "UeLevel": "L_KnightHouse",
+    "bHosted": false,
+    "BeatCount": 50,
+    "ChoiceCount": 0
+  },
+  {
+    "Name": "away_game_tampa",
+    "Title": "Away game in Tampa",
+    "Kind": "road_trip",
+    "VenueId": "tampa_away_stadium",
+    "UeLevel": "L_TampaStadium",
+    "bHosted": false,
+    "BeatCount": 42,
+    "ChoiceCount": 0
+  },
+  {
+    "Name": "bar_night",
+    "Title": "Bar night",
+    "Kind": "bar",
+    "VenueId": "knights_pub",
+    "UeLevel": "L_KnightsPub",
+    "bHosted": false,
+    "BeatCount": 65,
+    "ChoiceCount": 0
+  },
+  {
+    "Name": "cinco_de_mayo",
+    "Title": "Cinco de Mayo downtown",
+    "Kind": "holiday",
+    "VenueId": "wall_st_plaza",
+    "UeLevel": "L_WallStPlaza",
+    "bHosted": false,
+    "BeatCount": 79,
+    "ChoiceCount": 0
+  },
+  {
+    "Name": "cocoa_beach_day",
+    "Title": "Cocoa Beach day",
+    "Kind": "road_trip",
+    "VenueId": "cocoa_beach_pier",
+    "UeLevel": "L_CocoaBeachPier",
+    "bHosted": false,
+    "BeatCount": 35,
+    "ChoiceCount": 0
+  },
+  {
+    "Name": "date_night",
+    "Title": "Date night",
+    "Kind": "hangout",
+    "VenueId": "lazy_moon",
+    "UeLevel": "L_LazyMoon",
+    "bHosted": false,
+    "BeatCount": 43,
+    "ChoiceCount": 0
+  },
+  {
+    "Name": "edc_orlando",
+    "Title": "EDC Orlando",
+    "Kind": "festival",
+    "VenueId": "tinker_field",
+    "UeLevel": "L_TinkerField",
+    "bHosted": false,
+    "BeatCount": 105,
+    "ChoiceCount": 0
+  },
+  {
+    "Name": "friendsgiving",
+    "Title": "Friendsgiving",
+    "Kind": "hangout",
+    "VenueId": "knight_house",
+    "UeLevel": "L_KnightHouse",
+    "bHosted": true,
+    "BeatCount": 34,
+    "ChoiceCount": 0
+  },
+  {
+    "Name": "game_night",
+    "Title": "Game night",
+    "Kind": "hangout",
+    "VenueId": "knight_house",
+    "UeLevel": "L_KnightHouse",
+    "bHosted": true,
+    "BeatCount": 38,
+    "ChoiceCount": 0
+  },
+  {
+    "Name": "garage_sesh",
+    "Title": "Garage sesh",
+    "Kind": "hangout",
+    "VenueId": "knight_house",
+    "UeLevel": "L_KnightHouse",
+    "bHosted": true,
+    "BeatCount": 34,
+    "ChoiceCount": 0
+  },
+  {
+    "Name": "graduation_weekend",
+    "Title": "Graduation weekend",
+    "Kind": "party",
+    "VenueId": "knight_house",
+    "UeLevel": "L_KnightHouse",
+    "bHosted": true,
+    "BeatCount": 56,
+    "ChoiceCount": 0
+  },
+  {
+    "Name": "halloween_house_party",
+    "Title": "Halloween at the house",
+    "Kind": "holiday",
+    "VenueId": "knight_house",
+    "UeLevel": "L_KnightHouse",
+    "bHosted": true,
+    "BeatCount": 78,
+    "ChoiceCount": 0
+  },
+  {
+    "Name": "house_life",
+    "Title": "House life",
+    "Kind": "ambient",
+    "VenueId": "knight_house",
+    "UeLevel": "L_KnightHouse",
+    "bHosted": false,
+    "BeatCount": 34,
+    "ChoiceCount": 0
+  },
+  {
+    "Name": "house_party",
+    "Title": "House party",
+    "Kind": "party",
+    "VenueId": "knight_house",
+    "UeLevel": "L_KnightHouse",
+    "bHosted": true,
+    "BeatCount": 110,
+    "ChoiceCount": 0
+  },
+  {
+    "Name": "karaoke_night",
+    "Title": "Karaoke night",
+    "Kind": "bar",
+    "VenueId": "campus_dive",
+    "UeLevel": "L_CampusDive",
+    "bHosted": false,
+    "BeatCount": 44,
+    "ChoiceCount": 0
+  },
+  {
+    "Name": "last_day_of_classes",
+    "Title": "Last day of classes",
+    "Kind": "party",
+    "VenueId": "knight_house",
+    "UeLevel": "L_KnightHouse",
+    "bHosted": false,
+    "BeatCount": 36,
+    "ChoiceCount": 0
+  },
+  {
+    "Name": "movie_room_night",
+    "Title": "Movie night",
+    "Kind": "hangout",
+    "VenueId": "knight_house",
+    "UeLevel": "L_KnightHouse",
+    "bHosted": true,
+    "BeatCount": 30,
+    "ChoiceCount": 0
+  },
+  {
+    "Name": "nye_house_party",
+    "Title": "New Year's Eve at the house",
+    "Kind": "holiday",
+    "VenueId": "knight_house",
+    "UeLevel": "L_KnightHouse",
+    "bHosted": true,
+    "BeatCount": 61,
+    "ChoiceCount": 0
+  },
+  {
+    "Name": "pirate_parade_tampa",
+    "Title": "Pirate parade in Tampa",
+    "Kind": "road_trip",
+    "VenueId": "parade_route",
+    "UeLevel": "L_ParadeRoute",
+    "bHosted": false,
+    "BeatCount": 28,
+    "ChoiceCount": 0
+  },
+  {
+    "Name": "pool_day",
+    "Title": "Pool day",
+    "Kind": "hangout",
+    "VenueId": "knight_house",
+    "UeLevel": "L_KnightHouse",
+    "bHosted": false,
+    "BeatCount": 32,
+    "ChoiceCount": 0
+  },
+  {
+    "Name": "pregame_downtown",
+    "Title": "Pregame, then downtown",
+    "Kind": "club",
+    "VenueId": "knight_house",
+    "UeLevel": "L_KnightHouse",
+    "bHosted": false,
+    "BeatCount": 96,
+    "ChoiceCount": 0
+  },
+  {
+    "Name": "rave_night",
+    "Title": "The warehouse till four",
+    "Kind": "club",
+    "VenueId": "warehouse_rave",
+    "UeLevel": "L_Warehouse",
+    "bHosted": false,
+    "BeatCount": 101,
+    "ChoiceCount": 0
+  },
+  {
+    "Name": "relationships",
+    "Title": "Friendships",
+    "Kind": "overlay",
+    "VenueId": "knight_house",
+    "UeLevel": "L_KnightHouse",
+    "bHosted": false,
+    "BeatCount": 51,
+    "ChoiceCount": 0
+  },
+  {
+    "Name": "ripples_core",
+    "Title": "Ripples",
+    "Kind": "ripple",
+    "VenueId": "knight_house",
+    "UeLevel": "L_KnightHouse",
+    "bHosted": false,
+    "BeatCount": 22,
+    "ChoiceCount": 0
+  },
+  {
+    "Name": "ripples_more",
+    "Title": "Ripples, another take",
+    "Kind": "ripple",
+    "VenueId": "knight_house",
+    "UeLevel": "L_KnightHouse",
+    "bHosted": false,
+    "BeatCount": 19,
+    "ChoiceCount": 0
+  },
+  {
+    "Name": "ripples_road_trip",
+    "Title": "Road trip ripples",
+    "Kind": "ripple",
+    "VenueId": "knight_house",
+    "UeLevel": "L_KnightHouse",
+    "bHosted": false,
+    "BeatCount": 5,
+    "ChoiceCount": 0
+  },
+  {
+    "Name": "rivalry_game",
+    "Title": "War on I-4",
+    "Kind": "tailgate",
+    "VenueId": "memory_mall_tailgate",
+    "UeLevel": "L_MemoryMall",
+    "bHosted": false,
+    "BeatCount": 39,
+    "ChoiceCount": 0
+  },
+  {
+    "Name": "romance_core",
+    "Title": "Romance",
+    "Kind": "overlay",
+    "VenueId": "knight_house",
+    "UeLevel": "L_KnightHouse",
+    "bHosted": false,
+    "BeatCount": 35,
+    "ChoiceCount": 0
+  },
+  {
+    "Name": "romance_more",
+    "Title": "More romance",
+    "Kind": "overlay",
+    "VenueId": "knight_house",
+    "UeLevel": "L_KnightHouse",
+    "bHosted": false,
+    "BeatCount": 41,
+    "ChoiceCount": 0
+  },
+  {
+    "Name": "spirit_splash",
+    "Title": "Spirit Splash",
+    "Kind": "festival",
+    "VenueId": "ucf_campus",
+    "UeLevel": "L_UCFCampus",
+    "bHosted": false,
+    "BeatCount": 54,
+    "ChoiceCount": 0
+  },
+  {
+    "Name": "spontaneous_road_trip",
+    "Title": "Sunrise run",
+    "Kind": "road_trip",
+    "VenueId": "cocoa_beach_pier",
+    "UeLevel": "L_CocoaBeachPier",
+    "bHosted": false,
+    "BeatCount": 29,
+    "ChoiceCount": 0
+  },
+  {
+    "Name": "sports_bar_night",
+    "Title": "Sports bar night",
+    "Kind": "bar",
+    "VenueId": "sports_bar",
+    "UeLevel": "L_SportsBar",
+    "bHosted": false,
+    "BeatCount": 42,
+    "ChoiceCount": 0
+  },
+  {
+    "Name": "spring_break",
+    "Title": "Spring break",
+    "Kind": "spring_break",
+    "VenueId": "cocoa_beach_house",
+    "UeLevel": "L_CocoaBeachHouse",
+    "bHosted": false,
+    "BeatCount": 97,
+    "ChoiceCount": 0
+  },
+  {
+    "Name": "st_patricks_downtown",
+    "Title": "St. Patrick's Day downtown",
+    "Kind": "holiday",
+    "VenueId": "knight_house",
+    "UeLevel": "L_KnightHouse",
+    "bHosted": false,
+    "BeatCount": 39,
+    "ChoiceCount": 0
+  },
+  {
+    "Name": "sunday_recovery",
+    "Title": "Sunday recovery",
+    "Kind": "hangout",
+    "VenueId": "knight_house",
+    "UeLevel": "L_KnightHouse",
+    "bHosted": false,
+    "BeatCount": 29,
+    "ChoiceCount": 0
+  },
+  {
+    "Name": "taco_tuesday",
+    "Title": "Taco Tuesday",
+    "Kind": "bar",
+    "VenueId": "campus_cantina",
+    "UeLevel": "L_Cantina",
+    "bHosted": false,
+    "BeatCount": 43,
+    "ChoiceCount": 0
+  },
+  {
+    "Name": "tailgate_home_game",
+    "Title": "Home game tailgate",
+    "Kind": "tailgate",
+    "VenueId": "memory_mall_tailgate",
+    "UeLevel": "L_MemoryMall",
+    "bHosted": false,
+    "BeatCount": 77,
+    "ChoiceCount": 0
+  },
+  {
+    "Name": "valentines_at_the_house",
+    "Title": "Valentine's at the house",
+    "Kind": "hangout",
+    "VenueId": "knight_house",
+    "UeLevel": "L_KnightHouse",
+    "bHosted": true,
+    "BeatCount": 30,
+    "ChoiceCount": 0
+  },
+  {
+    "Name": "wekiwa_springs_day",
+    "Title": "Wekiwa Springs",
+    "Kind": "road_trip",
+    "VenueId": "wekiwa_springs",
+    "UeLevel": "L_WekiwaSprings",
+    "bHosted": false,
+    "BeatCount": 30,
+    "ChoiceCount": 0
+  },
+  {
+    "Name": "welcome_week",
+    "Title": "Welcome Week",
+    "Kind": "party",
+    "VenueId": "knight_house",
+    "UeLevel": "L_KnightHouse",
+    "bHosted": false,
+    "BeatCount": 46,
+    "ChoiceCount": 0
+  }
+]

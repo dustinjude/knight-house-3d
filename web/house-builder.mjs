@@ -16,6 +16,8 @@ import {
   makePlaqueTex,
   makeMovieScreenTex,
   makeTvScreenTex,
+  makeSoftGlowTex,
+  makeFlameTex,
 } from './house-materials.mjs';
 import {
   buildRealisticPalm,
@@ -122,16 +124,20 @@ export const LIGHTING_PRESETS = {
 };
 
 export const ROOM_WAYPOINTS = {
-  exterior: {label: '14431 Front', pos: [4.2, 2.55, 22.8], look: [-0.4, 3.6, 4.0], cutaway: 0},
+  exterior: {label: 'Front Yard', pos: [4.2, 2.55, 22.8], look: [-0.4, 3.6, 4.0], cutaway: 0},
   lanai: {label: 'Lanai & Yard', pos: [-1.2, 2.2, -16.8], look: [-0.8, 2.6, -7.2], cutaway: 0},
+  pool: {label: 'Backyard Hero', pos: [-0.8, 2.35, -18.2], look: [-1.0, 2.2, -9.8], cutaway: 0},
+  firepit: {label: 'Firepit Circle', pos: [-0.6, 1.85, -17.2], look: [-4.2, 1.25, -14.2], cutaway: 0},
   balcony: {label: '2F Balcony', pos: [-5.8, 5.0, -9.2], look: [2.8, 4.4, -7.6], cutaway: 0},
   kitchen: {label: 'Kitchen & Nook', pos: [2.3, 1.75, -5.0], look: [4.1, 1.25, 0.8], cutaway: 0},
   living: {label: 'Main Living Rm', pos: [-0.4, 1.72, -0.3], look: [-2.4, 1.35, -4.6], cutaway: 0},
+  dj: {label: 'Living & DJ', pos: [1.6, 1.78, -0.5], look: [-1.8, 1.35, -3.9], cutaway: 0},
   foyer: {label: 'Entry & Stairs', pos: [-3.2, 1.75, 5.9], look: [-0.8, 2.4, 0.8], cutaway: 0},
   kelsey: {label: '2F Master · Kelsey', pos: [-4.4, 5.0, -0.4], look: [-7.2, 4.4, -3.2], cutaway: 0},
   movie: {label: '2F Movie Room', pos: [-2.25, 5.0, -0.9], look: [-2.25, 4.75, -5.2], cutaway: 0},
   dustin: {label: '2F Corner · Dustin', pos: [2.7, 5.0, -1.2], look: [5.0, 4.3, -3.8], cutaway: 0},
   garage: {label: '3-Car Garage', pos: [19.4, 2.45, 9.6], look: [11.2, 1.9, 3.0], cutaway: 0},
+  pong: {label: 'Garage Pong', pos: [12.4, 1.95, 5.2], look: [8.4, 1.25, 2.3], cutaway: 0},
   floor2: {label: '2F Cutaway', pos: [1.8, 21.8, 16.5], look: [-0.5, 3.6, 0.2], cutaway: 1},
   drone: {label: '1F Cutaway', pos: [1.8, 22.8, 16.5], look: [0.5, 0.5, -0.2], cutaway: 2},
 };
@@ -292,17 +298,100 @@ export function buildKnightHouseScene(scene, renderer) {
     root.add(bed);
   }
 
-  // Cedar Privacy Fence
+  // Cedar Privacy Fence + Posts & Cap Rail (seals backyard & side horizons cleanly)
+  const fencePostMat = new THREE.MeshStandardMaterial({color: 0x6f4b32, roughness: 0.88});
   const addFence = (x, z, w, d, label) => {
-    const f = tag(new THREE.Mesh(new THREE.BoxGeometry(w, 2.0, d), fenceMat), label);
-    f.position.set(x, 1.0, z);
+    const f = tag(new THREE.Mesh(new THREE.BoxGeometry(w, 2.05, d), fenceMat), label);
+    f.position.set(x, 1.02, z);
     f.castShadow = true;
     f.receiveShadow = true;
     root.add(f);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, 0.08, d + 0.06), fencePostMat);
+    cap.position.set(x, 2.06, z);
+    root.add(cap);
+    const isZ = d > w;
+    const span = isZ ? d : w;
+    const steps = Math.max(2, Math.round(span / 2.6));
+    for (let i = 0; i <= steps; i++) {
+      const offset = -span / 2 + (i / steps) * span;
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.18, 0.14), fencePostMat);
+      post.position.set(isZ ? x : x + offset, 1.09, isZ ? z + offset : z);
+      post.castShadow = true;
+      root.add(post);
+    }
   };
-  addFence(-11.8, -12.6, 0.16, 15.2, 'West Privacy Fence');
-  addFence(12.6, -12.6, 0.16, 15.2, 'East Privacy Fence');
+  addFence(-11.8, -7.8, 0.16, 24.8, 'West Privacy Fence');
+  addFence(12.6, -7.8, 0.16, 24.8, 'East Privacy Fence');
   addFence(0.4, -20.2, 24.6, 0.16, 'Back Privacy Fence');
+
+  // Lush Florida Perimeter Hedgerow & Neighboring University Estates House Silhouettes (removes empty void horizon)
+  const hedgeMat = new THREE.MeshStandardMaterial({color: 0x1e3f1f, roughness: 0.96, flatShading: true, envMapIntensity: 0.10});
+  const hedgeGeo = new THREE.DodecahedronGeometry(0.95, 1);
+  const hedgeSpecs = [];
+  for (let hx = -11.0; hx <= 11.8; hx += 1.55) {
+    hedgeSpecs.push([hx, -19.5, 1.05], [hx + 0.4, -21.2, 1.35]);
+  }
+  for (let hz = -19.0; hz <= 4.0; hz += 1.65) {
+    hedgeSpecs.push([-11.2, hz, 0.92], [-12.6, hz, 1.2], [11.9, hz, 0.92], [13.4, hz, 1.25]);
+  }
+  const hedgeInst = new THREE.InstancedMesh(hedgeGeo, hedgeMat, hedgeSpecs.length);
+  hedgeInst.castShadow = true;
+  hedgeInst.receiveShadow = true;
+  {
+    const hd = new THREE.Object3D();
+    hedgeSpecs.forEach(([hx, hz, sc], idx) => {
+      hd.position.set(hx, sc * 0.48, hz);
+      hd.rotation.set(0, idx * 0.9, 0);
+      hd.scale.set(sc * 0.92, sc * 0.64, sc * 0.92);
+      hd.updateMatrix();
+      hedgeInst.setMatrixAt(idx, hd.matrix);
+    });
+    hedgeInst.instanceMatrix.needsUpdate = true;
+    root.add(hedgeInst);
+  }
+
+  const neighborWinMat = new THREE.MeshStandardMaterial({
+    color: 0xffd28e,
+    emissive: 0xffb347,
+    emissiveIntensity: 0.42,
+    roughness: 0.35,
+  });
+  for (const [nx, nz, ry, w, h, d] of [
+    [-25.5, -24.0, 0.08, 11.5, 4.8, 9.0],
+    [-10.5, -33.5, -0.06, 12.2, 5.4, 9.4],
+    [7.5, -34.0, 0.10, 11.8, 5.2, 9.2],
+    [25.5, -23.0, -0.14, 11.4, 4.9, 9.0],
+    [-27.5, 2.5, 0.02, 10.6, 5.0, 10.5],
+    [29.5, 1.5, -0.04, 11.2, 5.2, 10.4],
+  ]) {
+    const nb = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mats.stuccoMat);
+    body.position.y = h / 2;
+    body.receiveShadow = true;
+    nb.add(body);
+    const roofCap = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.74, 2.7, 4), mats.shingleMat);
+    roofCap.position.y = h + 1.35;
+    roofCap.rotation.y = Math.PI / 4;
+    nb.add(roofCap);
+    for (const wx of [-w * 0.25, w * 0.25]) {
+      const win = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.35), neighborWinMat);
+      win.position.set(wx, h * 0.56, d / 2 + 0.04);
+      nb.add(win);
+      const winB = win.clone();
+      winB.position.z = -d / 2 - 0.04;
+      winB.rotation.y = Math.PI;
+      nb.add(winB);
+    }
+    nb.position.set(nx, 0, nz);
+    nb.rotation.y = ry;
+    root.add(nb);
+  }
+  for (const [tx, tz] of [[-18.5, -25.0], [-4.5, -27.5], [14.5, -26.0], [21.5, -14.0], [-20.5, -9.0]]) {
+    const bgPalm = buildRealisticPalm(Math.abs(Math.round(tx + tz)));
+    bgPalm.position.set(tx, 0, tz);
+    bgPalm.scale.setScalar(1.08);
+    root.add(bgPalm);
+  }
 
   // =========================================================================
   // 2. LOAD BLENDER 4.0.2 BEVELED ARCHITECTURAL GLBs + CYCLES GI LIGHTMAPS & AO!
@@ -750,7 +839,7 @@ export function buildKnightHouseScene(scene, renderer) {
 
   const banner = new THREE.Mesh(
     new THREE.PlaneGeometry(3.2, 0.88),
-    new THREE.MeshBasicMaterial({map: makeSignTex('KNIGHT HOUSE', '14431 STAMFORD CIR · UCF', '#0e1016', '#e0b741'), side: THREE.DoubleSide}),
+    new THREE.MeshBasicMaterial({map: makeSignTex('KNIGHT HOUSE', 'EAST ORLANDO · UCF', '#0e1016', '#e0b741'), side: THREE.DoubleSide}),
   );
   banner.position.set(-1.0, 2.72, -10.56);
   banner.rotation.y = Math.PI;
@@ -767,6 +856,53 @@ export function buildKnightHouseScene(scene, renderer) {
   cooler.position.set(-1.0, Y2 + 0.34, -7.2);
   floor2Group.add(cooler);
 
+  // Backyard Set Dressing: 4 Adirondack Chairs around the Firepit + Lanai Drinks Cooler + Sun Loungers & Umbrella
+  const adirondackMat = new THREE.MeshStandardMaterial({color: 0x8d5b3e, roughness: 0.78, envMapIntensity: 0.22});
+  for (let ai = 0; ai < 4; ai++) {
+    const ang = ai * (Math.PI * 0.5) + 0.48;
+    const chair = new THREE.Group();
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.10, 0.62), adirondackMat);
+    seat.position.set(0, 0.36, 0);
+    seat.rotation.x = -0.14;
+    const back = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.76, 0.09), adirondackMat);
+    back.position.set(0, 0.68, -0.28);
+    back.rotation.x = -0.28;
+    for (const ax of [-0.30, 0.30]) {
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.07, 0.72), adirondackMat);
+      arm.position.set(ax, 0.56, -0.02);
+      chair.add(arm);
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.52, 0.08), adirondackMat);
+      leg.position.set(ax, 0.26, 0.22);
+      chair.add(leg);
+    }
+    chair.add(seat, back);
+    chair.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.name = 'Firepit Adirondack Chair'; pickables.push(o); } });
+    chair.position.set(-4.2 + Math.cos(ang) * 2.25, 0.08, -14.2 + Math.sin(ang) * 2.25);
+    chair.lookAt(-4.2, 0.35, -14.2);
+    root.add(chair);
+  }
+  const lanaiCooler = tag(new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.52, 0.52), new THREE.MeshStandardMaterial({color: 0x165aa6, roughness: 0.38})), 'Lanai Party Cooler');
+  lanaiCooler.position.set(2.4, 0.34, -10.8);
+  lanaiCooler.rotation.y = -0.35;
+  lanaiCooler.castShadow = true;
+  root.add(lanaiCooler);
+  const umbrellaPole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.55, 10), darkMetalMat);
+  umbrellaPole.position.set(4.5, 1.35, -14.4);
+  const umbrellaCanopy = tag(new THREE.Mesh(new THREE.ConeGeometry(1.75, 0.55, 8), new THREE.MeshStandardMaterial({color: 0xf4efe4, roughness: 0.72, side: THREE.DoubleSide})), 'Patio Market Umbrella');
+  umbrellaCanopy.position.set(4.5, 2.55, -14.4);
+  umbrellaCanopy.castShadow = true;
+  root.add(umbrellaPole, umbrellaCanopy);
+  for (const lx of [3.5, 5.4]) {
+    const deckChair = tag(new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.28, 1.85), loungerMat), 'Backyard Deck Lounger');
+    deckChair.position.set(lx, 0.22, -14.8);
+    deckChair.rotation.y = -0.16;
+    deckChair.castShadow = true;
+    const towel = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.04, 1.25), new THREE.MeshStandardMaterial({color: lx < 4.5 ? 0x2de2e6 : 0xff3d9a, roughness: 0.85}));
+    towel.position.set(lx, 0.38, -14.8);
+    towel.rotation.y = -0.16;
+    root.add(deckChair, towel);
+  }
+
   const firepitRing = tag(new THREE.Mesh(new THREE.CylinderGeometry(1.08, 1.22, 0.48, 18), stoneMat), 'Backyard Stone Firepit');
   firepitRing.position.set(-4.2, 0.28, -14.2);
   firepitRing.castShadow = true;
@@ -774,12 +910,40 @@ export function buildKnightHouseScene(scene, renderer) {
   const fireLight = new THREE.PointLight(0xff7426, 1.35, 15);
   fireLight.position.set(-4.2, 0.95, -14.2);
   root.add(fireLight);
-  const flameMesh = new THREE.Mesh(
-    new THREE.ConeGeometry(0.36, 0.85, 8),
-    new THREE.MeshBasicMaterial({color: 0xff8c2b, transparent: true, opacity: 0.88}),
-  );
-  flameMesh.position.set(-4.2, 0.72, -14.2);
-  root.add(flameMesh);
+
+  // Organic 3-plane crossed campfire flames + additive core glow sprite (replaces geometric cone)
+  const flameTex = makeFlameTex();
+  const softGlowTex = makeSoftGlowTex();
+  const flameMat = new THREE.MeshBasicMaterial({
+    map: flameTex,
+    transparent: true,
+    opacity: 0.95,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const flameGroup = new THREE.Group();
+  flameGroup.position.set(-4.2, 0.44, -14.2);
+  const flamePlanes = [];
+  for (let i = 0; i < 3; i++) {
+    const fp = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 1.18), flameMat);
+    fp.position.y = 0.56;
+    fp.rotation.y = (i * Math.PI) / 3;
+    flameGroup.add(fp);
+    flamePlanes.push(fp);
+  }
+  const fireCoreSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: softGlowTex,
+    color: 0xff9a36,
+    transparent: true,
+    opacity: 0.72,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  }));
+  fireCoreSprite.position.y = 0.48;
+  fireCoreSprite.scale.set(1.9, 1.9, 1.9);
+  flameGroup.add(fireCoreSprite);
+  root.add(flameGroup);
 
   const emberCount = 26;
   const emberGeo = new THREE.BufferGeometry();
@@ -792,7 +956,15 @@ export function buildKnightHouseScene(scene, renderer) {
     emberVel[i] = 0.5 + Math.random() * 0.8;
   }
   emberGeo.setAttribute('position', new THREE.BufferAttribute(emberPos, 3));
-  const embers = new THREE.Points(emberGeo, new THREE.PointsMaterial({color: 0xffae42, size: 0.08, transparent: true, opacity: 0.92}));
+  const embers = new THREE.Points(emberGeo, new THREE.PointsMaterial({
+    color: 0xffae42,
+    map: makeSoftGlowTex('rgba(255,245,195,1)', 'rgba(255,120,25,0.55)'),
+    size: 0.16,
+    transparent: true,
+    opacity: 0.92,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  }));
   embers.position.set(-4.2, 0.45, -14.2);
   root.add(embers);
 
@@ -822,12 +994,32 @@ export function buildKnightHouseScene(scene, renderer) {
 
   const edisonLights = [];
   const bulbMat = new THREE.MeshStandardMaterial({color: 0xffe4a8, emissive: 0xffb74d, emissiveIntensity: 1.2});
+  const edisonHaloMat = new THREE.SpriteMaterial({
+    map: softGlowTex,
+    color: 0xffc66d,
+    transparent: true,
+    opacity: 0.55,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const wirePts = [];
   for (let i = 0; i < 11; i++) {
     const bx = -7.0 + i * 1.22;
+    const by = Y2 + 1.18 - Math.sin((i / 10) * Math.PI) * 0.18;
+    wirePts.push(new THREE.Vector3(bx, by + 0.06, -10.55));
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.058, 8, 8), bulbMat);
-    bulb.position.set(bx, Y2 + 1.18 - Math.sin((i / 10) * Math.PI) * 0.14, -10.55);
+    bulb.position.set(bx, by, -10.55);
     root.add(bulb);
+    const halo = new THREE.Sprite(edisonHaloMat);
+    halo.position.set(bx, by, -10.55);
+    halo.scale.set(0.72, 0.72, 0.72);
+    root.add(halo);
   }
+  const edisonWire = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints(wirePts),
+    new THREE.LineBasicMaterial({color: 0x1a1e28}),
+  );
+  root.add(edisonWire);
   for (const ex of [-5.2, -1.0, 3.2]) {
     const pl = new THREE.PointLight(0xffb85c, 0.72, 13);
     pl.position.set(ex, 3.0, -9.2);
@@ -1190,13 +1382,14 @@ export function buildKnightHouseScene(scene, renderer) {
     const lmScale = p.sunIntensity < 0.5 ? 0.34 : 0.78;
     for (const m of lightmappedMats) m.lightMapIntensity = lmScale;
     bulbMat.emissiveIntensity = 0.35 + p.edisonIntensity * 1.3;
+    edisonHaloMat.opacity = Math.min(0.85, 0.12 + p.edisonIntensity * 0.52);
     sconceMat.emissiveIntensity = 0.35 + p.edisonIntensity * 1.4;
     djLight.intensity = p.djIntensity;
     const beamOp = p.djIntensity > 1.0 ? 0.14 : 0.0;
     djBeamMatL.opacity = beamOp;
     djBeamMatR.opacity = beamOp;
     fireLight.intensity = p.fireIntensity;
-    flameMesh.visible = p.fireIntensity > 0.3;
+    flameGroup.visible = p.fireIntensity > 0.3;
     embers.visible = p.fireIntensity > 0.3;
     asphaltMat.roughness = p.asphaltRoughness;
     renderer.toneMappingExposure = p.exposure;
@@ -1235,7 +1428,14 @@ export function buildKnightHouseScene(scene, renderer) {
     const baseFire = LIGHTING_PRESETS[currentPresetKey].fireIntensity;
     if (baseFire > 0.3) {
       fireLight.intensity = baseFire * (0.85 + Math.sin(elapsed * 11.3) * 0.12 + Math.cos(elapsed * 17.7) * 0.08);
-      flameMesh.scale.set(1, 0.88 + Math.sin(elapsed * 14) * 0.16, 1);
+      for (let i = 0; i < flamePlanes.length; i++) {
+        const fp = flamePlanes[i];
+        const sy = 0.86 + Math.sin(elapsed * (11.5 + i * 2.3) + i) * 0.18 + Math.cos(elapsed * 17.1 + i) * 0.08;
+        const sx = 0.94 + Math.cos(elapsed * (9.2 + i * 1.7)) * 0.10;
+        fp.scale.set(sx, sy, 1);
+      }
+      const glowPulse = 1.75 + Math.sin(elapsed * 13.0) * 0.22;
+      fireCoreSprite.scale.set(glowPulse, glowPulse, glowPulse);
       const arr = emberGeo.attributes.position.array;
       for (let i = 0; i < emberCount; i++) {
         arr[i * 3 + 1] += emberVel[i] * dt;

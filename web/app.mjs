@@ -272,14 +272,24 @@ const skinSystem = createSkinSystem(renderer);
 
 const CAST_SPECS = [
   {
-    id: 'crew_guy1', label: 'Guy #1 (Curly Hair)', sub: 'UCF Party Edition 80K · Lanai', height: 1.80,
-    pos: [-3.8, 0.10, -11.6], rotY: Math.PI - 0.12, phase: 0.35,
-    waypoints: [[-3.8, 0.10, -11.6], [-5.2, 0.10, -12.2], [-2.2, 0.10, -11.8]],
+    id: 'crew_girl2', label: 'Girl #2 (Cream Halter)', sub: 'Wave 2 80K · Kitchen / Living Arch', height: 1.65,
+    pos: [2.05, 0.20, -2.55], rotY: -Math.PI * 0.42, phase: 0.52,
+    waypoints: [[2.05, 0.20, -2.55], [2.45, 0.20, -3.75], [1.85, 0.20, -2.15]],
+  },
+  {
+    id: 'crew_guy2', label: 'Guy #2 (Athletic)', sub: 'UCF Party Edition 80K · Patio East', height: 1.81,
+    pos: [1.5, 0.10, -11.8], rotY: Math.PI + 0.08, phase: 0.62,
+    waypoints: [[1.5, 0.10, -11.8], [3.8, 0.10, -12.6], [2.2, 0.10, -14.2]],
   },
   {
     id: 'julia', label: 'Julia', sub: 'Main Crew · Screened Lanai', height: 1.68,
     pos: [-2.4, 0.10, -11.8], rotY: Math.PI - 0.05, phase: 0.12,
     waypoints: [[-2.4, 0.10, -11.8], [1.6, 0.10, -11.8], [3.2, 0.10, -13.4], [-2.0, 0.10, -12.6]],
+  },
+  {
+    id: 'crew_guy4', label: 'Guy #4 (Off-White Shirt)', sub: 'Wave 2 80K · Huge 2F Balcony', height: 1.78,
+    pos: [-1.4, 3.40, -8.55], rotY: Math.PI, phase: 0.29,
+    waypoints: [[-1.4, 3.40, -8.55], [1.6, 3.40, -8.65], [-3.8, 3.40, -8.55]],
   },
   {
     id: 'sister_a', label: 'Sister A (#5 Left)', sub: 'UCF Party Edition 80K · Backyard', height: 1.62,
@@ -292,9 +302,9 @@ const CAST_SPECS = [
     waypoints: [[0.2, 0.10, -11.7], [3.0, 0.10, -12.0], [2.4, 0.10, -13.6]],
   },
   {
-    id: 'crew_guy2', label: 'Guy #2 (Athletic)', sub: 'UCF Party Edition 80K · Patio East', height: 1.81,
-    pos: [1.5, 0.10, -11.8], rotY: Math.PI + 0.08, phase: 0.62,
-    waypoints: [[1.5, 0.10, -11.8], [3.8, 0.10, -12.6], [2.2, 0.10, -14.2]],
+    id: 'crew_guy1', label: 'Guy #1 (Curly Hair)', sub: 'UCF Party Edition 80K · Lanai', height: 1.80,
+    pos: [-3.8, 0.10, -11.6], rotY: Math.PI - 0.12, phase: 0.35,
+    waypoints: [[-3.8, 0.10, -11.6], [-5.2, 0.10, -12.2], [-2.2, 0.10, -11.8]],
   },
   {
     id: 'crew_girl1', label: 'Girl #1 (Dark Hair)', sub: 'UCF Party Edition 80K · Firepit', height: 1.66,
@@ -315,16 +325,6 @@ const CAST_SPECS = [
     id: 'crew_guy5', label: 'Guy #5 (Beard & Glasses)', sub: 'Wave 2 80K · Living Room DJ Booth', height: 1.83,
     pos: [0.35, 0.20, -3.55], rotY: Math.PI, phase: 0.40,
     waypoints: [[0.35, 0.20, -3.55], [-0.45, 0.20, -3.45], [0.95, 0.20, -3.55]],
-  },
-  {
-    id: 'crew_girl2', label: 'Girl #2 (Cream Halter)', sub: 'Wave 2 80K · Kitchen / Living Arch', height: 1.65,
-    pos: [2.05, 0.20, -2.55], rotY: -Math.PI * 0.42, phase: 0.52,
-    waypoints: [[2.05, 0.20, -2.55], [2.45, 0.20, -3.75], [1.85, 0.20, -2.15]],
-  },
-  {
-    id: 'crew_guy4', label: 'Guy #4 (Off-White Shirt)', sub: 'Wave 2 80K · Huge 2F Balcony', height: 1.78,
-    pos: [-1.4, 3.40, -8.55], rotY: Math.PI, phase: 0.29,
-    waypoints: [[-1.4, 3.40, -8.55], [1.6, 3.40, -8.65], [-3.8, 3.40, -8.55]],
   },
   {
     id: 'crew_girl3', label: 'Girl #3 (Blonde Curvy)', sub: 'Wave 3 Tripo H3.5 8K · Backyard Firepit', height: 1.69, rotYOffset: -Math.PI / 2, walkSpeed: 0.94, hasIdle: true,
@@ -462,6 +462,22 @@ async function loadActor(actor) {
       }
     });
 
+    // Cache armature bones for natural arm-relaxation & subtle idle breathing/head-turn
+    actor.rigBones = {};
+    actor.rigRest = {};
+    model.traverse(o => {
+      if (!o.isBone) return;
+      const n = String(o.name || '').toLowerCase();
+      if (!actor.rigBones.leftArm && (/left.?arm|upperarm_l|l_upperarm|upper_arm\.l/.test(n) && !/fore/.test(n))) actor.rigBones.leftArm = o;
+      else if (!actor.rigBones.rightArm && (/right.?arm|upperarm_r|r_upperarm|upper_arm\.r/.test(n) && !/fore/.test(n))) actor.rigBones.rightArm = o;
+      else if (!actor.rigBones.spine && /spine.?0?2|chest|spine1/.test(n)) actor.rigBones.spine = o;
+      else if (!actor.rigBones.neck && /neck/.test(n)) actor.rigBones.neck = o;
+      else if (!actor.rigBones.head && /head/.test(n)) actor.rigBones.head = o;
+    });
+    for (const [k, b] of Object.entries(actor.rigBones)) {
+      if (b) actor.rigRest[k] = {x: b.rotation.x, y: b.rotation.y, z: b.rotation.z};
+    }
+
     if (actor.rotYOffset) model.rotation.y = actor.rotYOffset;
     const box = new THREE.Box3().setFromObject(model);
     const size = box.getSize(new THREE.Vector3());
@@ -496,7 +512,16 @@ async function loadActor(actor) {
         // Optional clip
       }
     }
-    if (actor.actions.Walk) setActorAnim(actor, 'Walk', actor.phase);
+    // Always evaluate an initial animated frame immediately so no character ever stands in bind A-pose
+    if (actor.actions.Idle) {
+      setActorAnim(actor, 'Idle', actor.phase);
+    } else if (actor.actions.Walk) {
+      const dur = actor.actions.Walk.getClip()?.duration || 1.0;
+      setActorAnim(actor, 'Walk', dur * 0.25);
+    } else if (actor.rigBones.leftArm && actor.rigBones.rightArm) {
+      actor.rigBones.leftArm.rotation.z -= 0.62;
+      actor.rigBones.rightArm.rotation.z += 0.62;
+    }
     loadedCastCount++;
   } catch (err) {
     console.warn(`Cast 3D skipped for ${actor.id}:`, err.message);
@@ -507,7 +532,7 @@ async function loadActor(actor) {
 (async () => {
   let count = 0;
   for (const actor of castActors.values()) {
-    if (isSoftwareGl && count >= 5) break;
+    if (isSoftwareGl && count >= 6) break;
     await new Promise((r) => setTimeout(r, isSoftwareGl ? 160 : 30));
     await loadActor(actor);
     count++;
@@ -522,7 +547,7 @@ function setGrizzlyAnim(name) {
   grizzly.activeAction = next;
 }
 
-// --- Player & Camera Controller (1st-Person Walk + Floorplan Cutaway Drone) ---
+// --- Player & Camera Controller (1st-Person Walk + Floorplan Cutaway Drone + Smooth Cinema Glide) ---
 const player = {
   pos: new THREE.Vector3(0.0, 2.25, -17.3),
   yaw: Math.PI,
@@ -533,6 +558,60 @@ const player = {
   keys: {},
 };
 
+let cameraGoal = null;
+let lastUserCamAt = 0;
+let venueBackdropActive = false;
+
+function markUserCameraControl() {
+  cameraGoal = null;
+  lastUserCamAt = performance.now();
+}
+
+function setVenueBackdrop({ active = false, src = '', tint = null } = {}) {
+  const wrap = document.getElementById('venueBackdrop');
+  const img = document.getElementById('venueBackdropImg');
+  const scrim = document.getElementById('venueBackdropScrim');
+  venueBackdropActive = Boolean(active && src);
+  if (!wrap || !img) return;
+  if (venueBackdropActive) {
+    if (img.getAttribute('src') !== src) img.setAttribute('src', src);
+    if (scrim && Array.isArray(tint) && tint.length >= 2) {
+      scrim.style.background = `radial-gradient(circle at 50% 38%, rgba(8,12,24,0.06) 0%, rgba(5,8,16,0.58) 100%), linear-gradient(180deg, ${tint[0]}26 0%, transparent 28%, transparent 56%, rgba(6,9,18,0.90) 100%)`;
+    }
+    wrap.classList.add('show');
+  } else {
+    wrap.classList.remove('show');
+  }
+}
+
+function stageCastForRoom(assignments = []) {
+  const assignedIds = new Set();
+  for (const item of assignments) {
+    const actor = castActors.get(item.actorId);
+    if (!actor) continue;
+    assignedIds.add(actor.id);
+    actor.staged = true;
+    actor.group.position.set(item.pos[0], item.pos[1], item.pos[2]);
+    if (item.lookAt) {
+      const dx = item.lookAt[0] - item.pos[0];
+      const dz = item.lookAt[2] - item.pos[2];
+      actor.group.rotation.y = Math.atan2(dx, dz);
+    } else if (typeof item.rotY === 'number') {
+      actor.group.rotation.y = item.rotY;
+    }
+    if (actor.actions?.Idle && actor.activeAnim !== 'Idle') {
+      setActorAnim(actor, 'Idle', actor.phase);
+    } else if (actor.actions?.Walk && actor.activeAnim !== 'Idle') {
+      const dur = actor.actions.Walk.getClip()?.duration || 1.0;
+      setActorAnim(actor, 'Walk', dur * 0.25);
+    }
+  }
+  for (const actor of castActors.values()) {
+    if (!assignedIds.has(actor.id)) actor.staged = false;
+  }
+  if (manualMode) renderer.render(scene, camera);
+}
+
 function syncCutawayBtn(mode) {
   const chip = document.getElementById('chipCutaway');
   if (!chip) return;
@@ -540,7 +619,43 @@ function syncCutawayBtn(mode) {
   chip.textContent = mode === 0 ? 'Roof: Full' : mode === 1 ? '2F Cut' : '1F Cut';
 }
 
+function glideToRoom(key, duration = 1.05, { userTriggered = false } = {}) {
+  const wp = ROOM_WAYPOINTS[key];
+  if (!wp) return false;
+  if (userTriggered) lastUserCamAt = 0;
+  const cut = typeof wp.cutaway === 'number' ? wp.cutaway : (wp.cutaway ? 2 : 0);
+  player.droneMode = cut > 0;
+  world.setCutaway(cut);
+  syncCutawayBtn(cut);
+  const toPos = new THREE.Vector3(...wp.pos);
+  const look = new THREE.Vector3(...wp.look);
+  const dir = look.sub(toPos).normalize();
+  const toYaw = Math.atan2(-dir.x, -dir.z);
+  const toPitch = Math.asin(Math.max(-0.92, Math.min(0.85, dir.y)));
+  if (manualMode || duration <= 0.05) {
+    cameraGoal = null;
+    player.pos.copy(toPos);
+    player.yaw = toYaw;
+    player.pitch = toPitch;
+    syncCamera();
+    if (manualMode) renderer.render(scene, camera);
+    return true;
+  }
+  cameraGoal = {
+    fromPos: player.pos.clone(),
+    fromYaw: player.yaw,
+    fromPitch: player.pitch,
+    toPos,
+    toYaw,
+    toPitch,
+    t: 0,
+    duration,
+  };
+  return true;
+}
+
 function jumpToRoom(key) {
+  cameraGoal = null;
   const wp = ROOM_WAYPOINTS[key];
   if (!wp) return;
   player.pos.set(...wp.pos);
@@ -698,6 +813,7 @@ canvas.addEventListener('pointerdown', e => {
 });
 canvas.addEventListener('pointermove', e => {
   if (e.pointerId !== lookTouchId || pinDebugger.pinMode) return;
+  markUserCameraControl();
   const dx = e.clientX - lastLookX;
   const dy = e.clientY - lastLookY;
   lastLookX = e.clientX;
@@ -2359,6 +2475,25 @@ function stepFrame(dt) {
   updateSpeechBubbles();
   refreshMinimap();
 
+  // Smooth Cinematic Camera Glide + Handheld Breathing when in clean backdrop mode
+  if (cameraGoal) {
+    cameraGoal.t += dt;
+    const rawT = Math.min(1, cameraGoal.t / Math.max(0.05, cameraGoal.duration));
+    const ease = 1 - Math.pow(1 - rawT, 3);
+    player.pos.lerpVectors(cameraGoal.fromPos, cameraGoal.toPos, ease);
+    let dyaw = cameraGoal.toYaw - cameraGoal.fromYaw;
+    while (dyaw > Math.PI) dyaw -= Math.PI * 2;
+    while (dyaw < -Math.PI) dyaw += Math.PI * 2;
+    player.yaw = cameraGoal.fromYaw + dyaw * ease;
+    player.pitch = cameraGoal.fromPitch + (cameraGoal.toPitch - cameraGoal.fromPitch) * ease;
+    syncCamera();
+    if (rawT >= 1) cameraGoal = null;
+  } else if (qs.get('clean') === '1' && performance.now() - lastUserCamAt > 1800) {
+    syncCamera();
+    camera.position.x += Math.sin(elapsed * 0.52) * 0.045;
+    camera.position.y += Math.cos(elapsed * 0.41) * 0.024;
+  }
+
   // Player locomotion
   let mx = player.moveX;
   let my = player.moveY;
@@ -2367,6 +2502,7 @@ function stepFrame(dt) {
   if (player.keys.KeyA || player.keys.ArrowLeft) mx -= 1;
   if (player.keys.KeyD || player.keys.ArrowRight) mx += 1;
   if (Math.abs(mx) > 0.05 || Math.abs(my) > 0.05) {
+    markUserCameraControl();
     const spd = (player.droneMode ? 8.0 : 4.2) * dt;
     const fwd = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
     const right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
@@ -2391,27 +2527,44 @@ function stepFrame(dt) {
     syncCamera();
   }
 
-  // Live 3D Cast stroll, Living Idle breathing & beat-reactive party groove
+  // Live 3D Cast stroll, Living Idle breathing & beat-reactive party groove (zero stiff A-poses!)
   const partyGrooveOn = gameState.lightingPreset === '11PM_Rager_Night' || reactive.bass > 0.30;
   for (const actor of castActors.values()) {
     if (!actor.loaded || !actor.mixer) continue;
-    if (actor.strolling && (actor.activeAnim === 'Walk' || actor.activeAnim === 'Idle')) {
+    const applyRelaxedStand = () => {
+      if (actor.actions.Idle) {
+        if (actor.activeAnim !== 'Idle') setActorAnim(actor, 'Idle', actor.phase);
+        actor.mixer.update(dt);
+      } else if (actor.actions.Walk) {
+        const clip = actor.actions.Walk.getClip();
+        const midTime = (clip?.duration || 1.0) * 0.25;
+        setActorAnim(actor, 'Walk', midTime);
+      }
+      if (actor.model && actor.baseScale && !actor.actions.Idle) {
+        actor.model.scale.y = actor.baseScale * (1 + Math.sin(elapsed * 2.1 + actor.phase * 6) * 0.008);
+      }
+      const head = actor.rigBones?.head || actor.rigBones?.neck;
+      const headRest = actor.rigRest?.head || actor.rigRest?.neck;
+      if (head && headRest) {
+        head.rotation.y = headRest.y + Math.sin(elapsed * 1.15 + actor.phase * 8) * 0.11;
+        head.rotation.x = headRest.x + Math.cos(elapsed * 1.7 + actor.phase * 5) * 0.04;
+      }
+    };
+
+    if (actor.staged) {
+      applyRelaxedStand();
+    } else if (actor.strolling && (actor.activeAnim === 'Walk' || actor.activeAnim === 'Idle')) {
       const tw = actor.waypointsVec[actor.wpIndex];
       const to = tw.clone().sub(actor.group.position);
       to.y = 0;
       const d = to.length();
       if (actor.pauseTimer > 0) {
         actor.pauseTimer -= dt;
-        if (actor.actions.Idle) {
-          if (actor.activeAnim !== 'Idle') setActorAnim(actor, 'Idle');
-          actor.mixer.update(dt);
-        } else if (actor.model && actor.baseScale) {
-          actor.model.scale.y = actor.baseScale * (1 + Math.sin(elapsed * 2.1 + actor.phase * 6) * 0.008);
-        }
+        applyRelaxedStand();
       } else if (d < 0.35) {
         actor.wpIndex = (actor.wpIndex + 1) % actor.waypointsVec.length;
         actor.pauseTimer = 3.2;
-        if (actor.actions.Idle && actor.activeAnim !== 'Idle') setActorAnim(actor, 'Idle');
+        applyRelaxedStand();
       } else {
         if (actor.activeAnim !== 'Walk' && actor.actions.Walk) setActorAnim(actor, 'Walk');
         if (actor.model && actor.baseScale) actor.model.scale.y = actor.baseScale;
@@ -2497,6 +2650,7 @@ function animate(now) {
   else requestAnimationFrame(animate);
   const dt = Math.min(0.05, (now - prevTime) / 1000);
   prevTime = now;
+  if (venueBackdropActive) return;
   if (!pinDebugger.paused) stepFrame(dt);
   renderer.render(scene, camera);
 }
@@ -2511,7 +2665,7 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.render(scene, camera);
+  if (!venueBackdropActive) renderer.render(scene, camera);
 });
 
 directorBridge = createDirector3DBridge({
@@ -2524,6 +2678,10 @@ directorBridge = createDirector3DBridge({
   pushChatMessages,
   showToast,
   getGameState: () => gameState,
+  glideToRoom,
+  stageCastForRoom,
+  setVenueBackdrop,
+  canAutoCamera: () => performance.now() - lastUserCamAt > 10000,
 });
 directorBridge.connect();
 
@@ -2532,6 +2690,9 @@ window.__kh = {
   directorBridge,
   setLighting,
   jumpToRoom,
+  glideToRoom,
+  stageCastForRoom,
+  setVenueBackdrop,
   setPose(x, y, z, lx, ly, lz) {
     player.droneMode = false;
     world.setCutaway(0);

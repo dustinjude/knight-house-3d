@@ -72,6 +72,153 @@ const ACTION_TO_REACTION = {
   spontaneous_road_trip: 'drove_home',
 };
 
+export const VENUE_BACKDROPS = {
+  chillers_rooftop: './venues/chillers_rooftop.jpg',
+  aero_rooftop: './venues/aero_rooftop.jpg',
+  world_of_beer: './venues/sports_bar.jpg',
+  hooters_ucf: './venues/sports_bar.jpg',
+  sports_bar: './venues/sports_bar.jpg',
+  knights_pub: './venues/sports_bar.jpg',
+  lazy_moon: './venues/downtown_orlando.jpg',
+  campus_dive: './venues/sports_bar.jpg',
+  campus_cantina: './venues/sports_bar.jpg',
+  bounce_house: './venues/bounce_house.jpg',
+  tampa_away_stadium: './venues/bounce_house.jpg',
+  memory_mall_tailgate: './venues/memory_mall.jpg',
+  ucf_campus: './venues/memory_mall.jpg',
+  wekiwa_springs: './venues/memory_mall.jpg',
+  tinker_field: './venues/edc_orlando.jpg',
+  festival_grounds: './venues/edc_orlando.jpg',
+  warehouse_rave: './venues/edc_orlando.jpg',
+  concert_venue: './venues/edc_orlando.jpg',
+  downtown_club: './venues/aero_rooftop.jpg',
+  wall_st_plaza: './venues/downtown_orlando.jpg',
+  orange_ave: './venues/downtown_orlando.jpg',
+  lake_eola: './venues/downtown_orlando.jpg',
+  brunch_spot: './venues/downtown_orlando.jpg',
+  late_night_tacos: './venues/downtown_orlando.jpg',
+  parade_route: './venues/downtown_orlando.jpg',
+  cocoa_beach_pier: './venues/cocoa_beach.jpg',
+  cocoa_beach_house: './venues/cocoa_beach.jpg',
+  cocoa_beach_strip: './venues/cocoa_beach.jpg',
+  pool_bar: './venues/cocoa_beach.jpg',
+  sr_528: './venues/cocoa_beach.jpg',
+  i4_west: './venues/cocoa_beach.jpg',
+  car_ride: './venues/downtown_orlando.jpg',
+};
+
+const ROOM_STAGE_SLOTS = {
+  pool: {
+    lookAt: [-0.8, 0.2, -13.0],
+    slots: [
+      [3.2, 0.10, -13.6],
+      [-3.4, 0.10, -12.6],
+      [4.4, 0.10, -12.3],
+      [-4.7, 0.10, -11.5],
+      [-2.2, 3.40, -8.65],
+      [1.4, 3.40, -8.65],
+    ],
+  },
+  lanai: {
+    lookAt: [-0.8, 0.2, -12.6],
+    slots: [
+      [3.1, 0.10, -13.2],
+      [-3.5, 0.10, -12.4],
+      [4.3, 0.10, -12.0],
+      [-4.8, 0.10, -11.6],
+      [-2.0, 3.40, -8.65],
+      [1.6, 3.40, -8.65],
+    ],
+  },
+  firepit: {
+    lookAt: [-4.2, 0.3, -14.2],
+    slots: [
+      [-5.6, 0.10, -13.4],
+      [-3.1, 0.10, -13.0],
+      [-5.2, 0.10, -15.4],
+      [-2.6, 0.10, -14.8],
+      [-4.1, 0.10, -12.3],
+      [-1.7, 0.10, -13.9],
+    ],
+  },
+  dj: {
+    lookAt: [-1.4, 0.2, -3.4],
+    slots: [
+      [-0.4, 0.20, -3.6],
+      [-1.8, 0.20, -3.5],
+      [0.9, 0.20, -3.8],
+      [-2.3, 0.20, -2.3],
+      [1.4, 0.20, -2.5],
+      [-0.6, 0.20, -2.2],
+    ],
+  },
+  kitchen: {
+    lookAt: [3.8, 0.2, -1.6],
+    slots: [
+      [3.4, 0.20, -1.9],
+      [4.5, 0.20, -2.5],
+      [2.5, 0.20, -2.6],
+      [3.7, 0.20, -3.8],
+      [2.3, 0.20, -1.1],
+      [4.7, 0.20, -1.1],
+    ],
+  },
+  pong: {
+    lookAt: [8.6, 0.2, 2.4],
+    slots: [
+      [8.6, 0.20, 0.6],
+      [8.6, 0.20, 4.2],
+      [7.3, 0.20, 1.8],
+      [9.9, 0.20, 2.9],
+      [7.4, 0.20, 3.3],
+      [9.8, 0.20, 1.4],
+    ],
+  },
+  balcony: {
+    lookAt: [-1.2, 3.4, -8.5],
+    slots: [
+      [-2.6, 3.40, -8.6],
+      [-1.0, 3.40, -8.5],
+      [0.8, 3.40, -8.6],
+      [-4.2, 3.40, -8.5],
+      [2.4, 3.40, -8.5],
+    ],
+  },
+  movie: {
+    lookAt: [-2.3, 3.4, -4.6],
+    slots: [
+      [-3.1, 3.40, -2.6],
+      [-1.6, 3.40, -2.6],
+      [-3.5, 3.40, -3.8],
+      [-1.3, 3.40, -3.8],
+    ],
+  },
+  exterior: {
+    lookAt: [0.0, 0.2, 12.2],
+    slots: [
+      [-1.6, 0.08, 12.4],
+      [0.2, 0.08, 13.0],
+      [1.8, 0.08, 12.2],
+      [-2.9, 0.08, 11.8],
+      [3.2, 0.08, 13.4],
+    ],
+  },
+};
+
+export function detectRoomFromView(view, textHint = '') {
+  const s = `${textHint || ''} ${view?.scenario?.phase?.label || ''} ${view?.scenario?.title || ''}`.toLowerCase();
+  if (/pong|garage|keg|cups|red cup/.test(s)) return 'pong';
+  if (/firepit|fire pit|bonfire|embers|chairs/.test(s)) return 'firepit';
+  if (/kitchen|island|shots|fridge|counter|breakfast|snack|pizza/.test(s)) return 'kitchen';
+  if (/dj|aux|speaker|living room|sectional|bass|dance|turntable/.test(s)) return 'dj';
+  if (/balcony|upstairs deck|railing/.test(s)) return 'balcony';
+  if (/movie room|projector|theater/.test(s)) return 'movie';
+  if (/driveway|front lawn|curb|street|arrival|boxes|mattress|stairs/.test(s)) return 'exterior';
+  if (/pool|Float|swim|patio|lanai/.test(s)) return 'pool';
+  if (view?.scenario) return 'lanai';
+  return 'pool';
+}
+
 export function createDirector3DBridge({
   castActors,
   grizzly,
@@ -82,13 +229,75 @@ export function createDirector3DBridge({
   pushChatMessages,
   showToast,
   getGameState,
+  glideToRoom,
+  stageCastForRoom,
+  setVenueBackdrop,
+  canAutoCamera,
 }) {
   let active = false;
   let latestView = null;
   let es = null;
+  let lastAutoRoom = null;
+  let manualRoomOverride = null; // null = 'auto'
+  let lastNarrationHint = '';
   const liveSpeech = new Map(); // actorId -> { name, text, until }
 
-  function applyView(view) {
+  function pickStagedCast(view, roomKey, hintText) {
+    const cfg = ROOM_STAGE_SLOTS[roomKey] || ROOM_STAGE_SLOTS.pool;
+    const present = view?.scenario?.present;
+    const candidates = (view?.cast || []).filter((c) => {
+      if (c.isPet || !DIRECTOR_TO_ACTOR[c.id]) return false;
+      if (present) return present.includes(c.id);
+      return c.isResident || (c.rel?.trust ?? 0) >= 62 || c.id === 'julia';
+    });
+    const lowerHint = String(hintText || '').toLowerCase();
+    candidates.sort((a, b) => {
+      const aLoaded = castActors.get(DIRECTOR_TO_ACTOR[a.id])?.loaded ? 1 : 0;
+      const bLoaded = castActors.get(DIRECTOR_TO_ACTOR[b.id])?.loaded ? 1 : 0;
+      if (aLoaded !== bLoaded) return bLoaded - aLoaded;
+      const aHit = lowerHint.includes(a.name?.toLowerCase() || a.id) ? 1 : 0;
+      const bHit = lowerHint.includes(b.name?.toLowerCase() || b.id) ? 1 : 0;
+      if (aHit !== bHit) return bHit - aHit;
+      return (b.isResident ? 1 : 0) - (a.isResident ? 1 : 0);
+    });
+    const chosen = candidates.slice(0, cfg.slots.length);
+    return chosen.map((c, idx) => {
+      const pos = cfg.slots[idx];
+      let lookAt = cfg.lookAt;
+      if (pos[1] > 2.5) lookAt = [pos[0], 3.4, -16.0];
+      else if (idx === 0 && cfg.slots[2]) lookAt = cfg.slots[2];
+      else if (idx === 2) lookAt = cfg.slots[0];
+      else if (idx === 1 && cfg.slots[3]) lookAt = cfg.slots[3];
+      else if (idx === 3) lookAt = cfg.slots[1];
+      return {
+        actorId: DIRECTOR_TO_ACTOR[c.id],
+        pos,
+        lookAt,
+      };
+    });
+  }
+
+  function syncEnvironmentAndStage(view, hintText = '') {
+    const venueId = view?.scenario?.venue?.id || 'knight_house';
+    const backdropSrc = venueId !== 'knight_house' ? (VENUE_BACKDROPS[venueId] || './venues/downtown_orlando.jpg') : '';
+    if (backdropSrc) {
+      setVenueBackdrop?.({ active: true, src: backdropSrc, tint: view?.scenario?.venue?.palette });
+      return;
+    }
+    setVenueBackdrop?.({ active: false });
+
+    const autoRoom = detectRoomFromView(view, hintText || lastNarrationHint);
+    const targetRoom = manualRoomOverride || autoRoom;
+    if (!manualRoomOverride && autoRoom !== lastAutoRoom) {
+      lastAutoRoom = autoRoom;
+      if (!canAutoCamera || canAutoCamera()) {
+        glideToRoom?.(autoRoom, 1.15);
+      }
+    }
+    stageCastForRoom?.(pickStagedCast(view, targetRoom, hintText || lastNarrationHint));
+  }
+
+  function applyView(view, hintText = '') {
     if (!view) return;
     active = true;
     latestView = view;
@@ -129,6 +338,8 @@ export function createDirector3DBridge({
       grizzly.group.visible = presentSet ? presentSet.has('grizzly') || view.scenario?.hosted !== false : true;
     }
 
+    syncEnvironmentAndStage(view, hintText);
+
     // Update top status tag with real 2012-13 calendar date + scenario
     updateMetersUI();
     const statusEl = document.getElementById('statusTag');
@@ -144,6 +355,7 @@ export function createDirector3DBridge({
     const chatRows = [];
     for (const out of outputs) {
       if (out.type === 'narration' && out.text) {
+        lastNarrationHint = out.text;
         const tag = latestView?.scenario?.phase?.label || (latestView?.scenario?.title ?? 'HOUSE');
         showToast(latestView?.scenario?.title || 'Knight House', out.text, latestView?.date?.time || '', tag);
       } else if (out.type === 'chat' && out.message?.text) {
@@ -169,6 +381,7 @@ export function createDirector3DBridge({
       }
     }
     if (chatRows.length) pushChatMessages(chatRows);
+    if (latestView && lastNarrationHint) syncEnvironmentAndStage(latestView, lastNarrationHint);
   }
 
   function handleRipple(ripple) {
@@ -202,10 +415,27 @@ export function createDirector3DBridge({
     window.addEventListener('message', (ev) => {
       if (ev.origin !== location.origin) return;
       const msg = ev.data;
-      if (!msg || msg.khDirector !== 'sync') return;
-      active = true;
-      if (msg.view) applyView(msg.view);
-      if (Array.isArray(msg.outputs) && msg.outputs.length) handleOutputs(msg.outputs);
+      if (!msg) return;
+      if (msg.khDirector === 'sync') {
+        active = true;
+        let hint = '';
+        if (Array.isArray(msg.outputs)) {
+          for (const o of msg.outputs) if (o?.type === 'narration' && o.text) hint = o.text;
+        }
+        if (hint) lastNarrationHint = hint;
+        if (msg.view) applyView(msg.view, hint);
+        if (Array.isArray(msg.outputs) && msg.outputs.length) handleOutputs(msg.outputs);
+      } else if (msg.khDirector === 'camera') {
+        if (msg.room === 'auto' || !msg.room) {
+          manualRoomOverride = null;
+          lastAutoRoom = null;
+          if (latestView) syncEnvironmentAndStage(latestView, lastNarrationHint);
+        } else {
+          manualRoomOverride = msg.room;
+          glideToRoom?.(msg.room, 0.9, { userTriggered: true });
+          if (latestView) stageCastForRoom?.(pickStagedCast(latestView, msg.room, lastNarrationHint));
+        }
+      }
     });
   }
 

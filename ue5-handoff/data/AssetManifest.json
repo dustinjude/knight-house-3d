@@ -1,8 +1,10 @@
 {
   "project": "KnightHouse",
   "address": "14431 Stamford Cir, Orlando, FL 32826",
+  "schoolYear": "2012-2013",
   "targetUEVersion": "5.7 / 5.8+",
   "targetHardware": "Mac M5 Max 128GB + iPhone 18 Pro Max (Native iOS Metal)",
+  "liveDirectorServerUrl": "http://127.0.0.1:8787",
   "houseMeshes": [
     "assets/house/SM_14431_Floor1.fbx",
     "assets/house/SM_14431_Floor2.fbx",
@@ -86,6 +88,36 @@
       "scale": 1
     },
     {
+      "id": "Prop_DJ_Booth",
+      "file": "assets/props/prop_dj_booth.glb",
+      "posCm": {
+        "X": -180,
+        "Y": -410,
+        "Z": 20
+      },
+      "scale": 1
+    },
+    {
+      "id": "Prop_Firepit",
+      "file": "assets/props/prop_firepit.glb",
+      "posCm": {
+        "X": -420,
+        "Y": -1420,
+        "Z": 10
+      },
+      "scale": 1
+    },
+    {
+      "id": "Prop_Pong_Table",
+      "file": "assets/props/prop_pong_table.glb",
+      "posCm": {
+        "X": 860,
+        "Y": 240,
+        "Z": 20
+      },
+      "scale": 1
+    },
+    {
       "id": "SK_Grizzly",
       "file": "assets/props/SK_Grizzly.glb",
       "posCm": {
@@ -96,99 +128,32 @@
       "scale": 1
     }
   ],
+  "venueBackdrops": [
+    "web/venues/aero_rooftop.jpg",
+    "web/venues/bounce_house.jpg",
+    "web/venues/chillers_rooftop.jpg",
+    "web/venues/cocoa_beach.jpg",
+    "web/venues/downtown_orlando.jpg",
+    "web/venues/edc_orlando.jpg",
+    "web/venues/memory_mall.jpg",
+    "web/venues/sports_bar.jpg"
+  ],
   "metaHumanCandidates": [
     {
-      "id": "crew_guy1",
-      "headBustObj": "metahumans/crew_guy1/crew_guy1_head_bust.obj",
-      "fullBody80kGlb": "../web/models/crew_guy1.glb",
+      "id": "julia",
+      "headBustObj": "metahumans/julia/julia_head_bust.obj",
+      "fullBodyWorldGlb": "../web/models/world/julia.glb",
       "lightstageViews": [
-        "metahumans/crew_guy1/view1_front.jpg",
-        "metahumans/crew_guy1/view2_3q_left.jpg",
-        "metahumans/crew_guy1/view3_3q_right.jpg",
-        "metahumans/crew_guy1/view4_back.jpg"
-      ]
-    },
-    {
-      "id": "crew_guy2",
-      "headBustObj": "metahumans/crew_guy2/crew_guy2_head_bust.obj",
-      "fullBody80kGlb": "../web/models/crew_guy2.glb",
-      "lightstageViews": [
-        "metahumans/crew_guy2/view1_front.jpg",
-        "metahumans/crew_guy2/view2_3q_left.jpg",
-        "metahumans/crew_guy2/view3_3q_right.jpg",
-        "metahumans/crew_guy2/view4_back.jpg"
-      ]
-    },
-    {
-      "id": "crew_guy3",
-      "headBustObj": "metahumans/crew_guy3/crew_guy3_head_bust.obj",
-      "fullBody80kGlb": "../web/models/crew_guy3.glb",
-      "lightstageViews": [
-        "metahumans/crew_guy3/view1_front.jpg",
-        "metahumans/crew_guy3/view2_3q_left.jpg",
-        "metahumans/crew_guy3/view3_3q_right.jpg",
-        "metahumans/crew_guy3/view4_back.jpg"
-      ]
-    },
-    {
-      "id": "crew_guy4",
-      "headBustObj": "metahumans/crew_guy4/crew_guy4_head_bust.obj",
-      "fullBody80kGlb": "../web/models/crew_guy4.glb",
-      "lightstageViews": [
-        "metahumans/crew_guy4/view1_front.jpg",
-        "metahumans/crew_guy4/view2_3q_left.jpg",
-        "metahumans/crew_guy4/view3_3q_right.jpg",
-        "metahumans/crew_guy4/view4_back.jpg"
-      ]
-    },
-    {
-      "id": "crew_guy5",
-      "headBustObj": "metahumans/crew_guy5/crew_guy5_head_bust.obj",
-      "fullBody80kGlb": "../web/models/crew_guy5.glb",
-      "lightstageViews": [
-        "metahumans/crew_guy5/view1_front.jpg",
-        "metahumans/crew_guy5/view2_3q_left.jpg",
-        "metahumans/crew_guy5/view3_3q_right.jpg",
-        "metahumans/crew_guy5/view4_back.jpg"
-      ]
-    },
-    {
-      "id": "crew_guy6",
-      "headBustObj": "metahumans/crew_guy6/crew_guy6_head_bust.obj",
-      "fullBody80kGlb": "../web/models/crew_guy6.glb",
-      "lightstageViews": [
-        "metahumans/crew_guy6/view1_front.jpg",
-        "metahumans/crew_guy6/view2_3q_left.jpg",
-        "metahumans/crew_guy6/view3_3q_right.jpg",
-        "metahumans/crew_guy6/view4_back.jpg"
-      ]
-    },
-    {
-      "id": "crew_girl1",
-      "headBustObj": "metahumans/crew_girl1/crew_girl1_head_bust.obj",
-      "fullBody80kGlb": "../web/models/crew_girl1.glb",
-      "lightstageViews": [
-        "metahumans/crew_girl1/view1_front.jpg",
-        "metahumans/crew_girl1/view2_3q_left.jpg",
-        "metahumans/crew_girl1/view3_3q_right.jpg",
-        "metahumans/crew_girl1/view4_back.jpg"
-      ]
-    },
-    {
-      "id": "crew_girl2",
-      "headBustObj": "metahumans/crew_girl2/crew_girl2_head_bust.obj",
-      "fullBody80kGlb": "../web/models/crew_girl2.glb",
-      "lightstageViews": [
-        "metahumans/crew_girl2/view1_front.jpg",
-        "metahumans/crew_girl2/view2_3q_left.jpg",
-        "metahumans/crew_girl2/view3_3q_right.jpg",
-        "metahumans/crew_girl2/view4_back.jpg"
+        "metahumans/julia/view1_front.jpg",
+        "metahumans/julia/view2_3q_left.jpg",
+        "metahumans/julia/view3_3q_right.jpg",
+        "metahumans/julia/view4_back.jpg"
       ]
     },
     {
       "id": "sister_a",
       "headBustObj": "metahumans/sister_a/sister_a_head_bust.obj",
-      "fullBody80kGlb": "../web/models/sister_a.glb",
+      "fullBodyWorldGlb": "../web/models/world/sister_a.glb",
       "lightstageViews": [
         "metahumans/sister_a/view1_front.jpg",
         "metahumans/sister_a/view2_3q_left.jpg",
@@ -199,12 +164,221 @@
     {
       "id": "sister_b",
       "headBustObj": "metahumans/sister_b/sister_b_head_bust.obj",
-      "fullBody80kGlb": "../web/models/sister_b.glb",
+      "fullBodyWorldGlb": "../web/models/world/sister_b.glb",
       "lightstageViews": [
         "metahumans/sister_b/view1_front.jpg",
         "metahumans/sister_b/view2_3q_left.jpg",
         "metahumans/sister_b/view3_3q_right.jpg",
         "metahumans/sister_b/view4_back.jpg"
+      ]
+    },
+    {
+      "id": "crew_guy1",
+      "headBustObj": "metahumans/crew_guy1/crew_guy1_head_bust.obj",
+      "fullBodyWorldGlb": "../web/models/world/crew_guy1.glb",
+      "lightstageViews": [
+        "metahumans/crew_guy1/view1_front.jpg",
+        "metahumans/crew_guy1/view2_3q_left.jpg",
+        "metahumans/crew_guy1/view3_3q_right.jpg",
+        "metahumans/crew_guy1/view4_back.jpg"
+      ]
+    },
+    {
+      "id": "crew_guy2",
+      "headBustObj": "metahumans/crew_guy2/crew_guy2_head_bust.obj",
+      "fullBodyWorldGlb": "../web/models/world/crew_guy2.glb",
+      "lightstageViews": [
+        "metahumans/crew_guy2/view1_front.jpg",
+        "metahumans/crew_guy2/view2_3q_left.jpg",
+        "metahumans/crew_guy2/view3_3q_right.jpg",
+        "metahumans/crew_guy2/view4_back.jpg"
+      ]
+    },
+    {
+      "id": "crew_guy3",
+      "headBustObj": "metahumans/crew_guy3/crew_guy3_head_bust.obj",
+      "fullBodyWorldGlb": "../web/models/world/crew_guy3.glb",
+      "lightstageViews": [
+        "metahumans/crew_guy3/view1_front.jpg",
+        "metahumans/crew_guy3/view2_3q_left.jpg",
+        "metahumans/crew_guy3/view3_3q_right.jpg",
+        "metahumans/crew_guy3/view4_back.jpg"
+      ]
+    },
+    {
+      "id": "crew_guy4",
+      "headBustObj": "metahumans/crew_guy4/crew_guy4_head_bust.obj",
+      "fullBodyWorldGlb": "../web/models/world/crew_guy4.glb",
+      "lightstageViews": [
+        "metahumans/crew_guy4/view1_front.jpg",
+        "metahumans/crew_guy4/view2_3q_left.jpg",
+        "metahumans/crew_guy4/view3_3q_right.jpg",
+        "metahumans/crew_guy4/view4_back.jpg"
+      ]
+    },
+    {
+      "id": "crew_guy5",
+      "headBustObj": "metahumans/crew_guy5/crew_guy5_head_bust.obj",
+      "fullBodyWorldGlb": "../web/models/world/crew_guy5.glb",
+      "lightstageViews": [
+        "metahumans/crew_guy5/view1_front.jpg",
+        "metahumans/crew_guy5/view2_3q_left.jpg",
+        "metahumans/crew_guy5/view3_3q_right.jpg",
+        "metahumans/crew_guy5/view4_back.jpg"
+      ]
+    },
+    {
+      "id": "crew_guy6",
+      "headBustObj": "metahumans/crew_guy6/crew_guy6_head_bust.obj",
+      "fullBodyWorldGlb": "../web/models/world/crew_guy6.glb",
+      "lightstageViews": [
+        "metahumans/crew_guy6/view1_front.jpg",
+        "metahumans/crew_guy6/view2_3q_left.jpg",
+        "metahumans/crew_guy6/view3_3q_right.jpg",
+        "metahumans/crew_guy6/view4_back.jpg"
+      ]
+    },
+    {
+      "id": "crew_guy7",
+      "headBustObj": "metahumans/crew_guy7/crew_guy7_head_bust.obj",
+      "fullBodyWorldGlb": "../web/models/world/crew_guy7.glb",
+      "lightstageViews": [
+        "metahumans/crew_guy7/view1_front.jpg",
+        "metahumans/crew_guy7/view2_3q_left.jpg",
+        "metahumans/crew_guy7/view3_3q_right.jpg",
+        "metahumans/crew_guy7/view4_back.jpg"
+      ]
+    },
+    {
+      "id": "crew_guy8",
+      "headBustObj": "metahumans/crew_guy8/crew_guy8_head_bust.obj",
+      "fullBodyWorldGlb": "../web/models/world/crew_guy8.glb",
+      "lightstageViews": [
+        "metahumans/crew_guy8/view1_front.jpg",
+        "metahumans/crew_guy8/view2_3q_left.jpg",
+        "metahumans/crew_guy8/view3_3q_right.jpg",
+        "metahumans/crew_guy8/view4_back.jpg"
+      ]
+    },
+    {
+      "id": "crew_guy9",
+      "headBustObj": "metahumans/crew_guy9/crew_guy9_head_bust.obj",
+      "fullBodyWorldGlb": "../web/models/world/crew_guy9.glb",
+      "lightstageViews": [
+        "metahumans/crew_guy9/view1_front.jpg",
+        "metahumans/crew_guy9/view2_3q_left.jpg",
+        "metahumans/crew_guy9/view3_3q_right.jpg",
+        "metahumans/crew_guy9/view4_back.jpg"
+      ]
+    },
+    {
+      "id": "crew_girl1",
+      "headBustObj": "metahumans/crew_girl1/crew_girl1_head_bust.obj",
+      "fullBodyWorldGlb": "../web/models/world/crew_girl1.glb",
+      "lightstageViews": [
+        "metahumans/crew_girl1/view1_front.jpg",
+        "metahumans/crew_girl1/view2_3q_left.jpg",
+        "metahumans/crew_girl1/view3_3q_right.jpg",
+        "metahumans/crew_girl1/view4_back.jpg"
+      ]
+    },
+    {
+      "id": "crew_girl2",
+      "headBustObj": "metahumans/crew_girl2/crew_girl2_head_bust.obj",
+      "fullBodyWorldGlb": "../web/models/world/crew_girl2.glb",
+      "lightstageViews": [
+        "metahumans/crew_girl2/view1_front.jpg",
+        "metahumans/crew_girl2/view2_3q_left.jpg",
+        "metahumans/crew_girl2/view3_3q_right.jpg",
+        "metahumans/crew_girl2/view4_back.jpg"
+      ]
+    },
+    {
+      "id": "crew_girl3",
+      "headBustObj": "metahumans/crew_girl3/crew_girl3_head_bust.obj",
+      "fullBodyWorldGlb": "../web/models/world/crew_girl3.glb",
+      "lightstageViews": [
+        "metahumans/crew_girl3/view1_front.jpg",
+        "metahumans/crew_girl3/view2_3q_left.jpg",
+        "metahumans/crew_girl3/view3_3q_right.jpg",
+        "metahumans/crew_girl3/view4_back.jpg"
+      ]
+    },
+    {
+      "id": "crew_girl4",
+      "headBustObj": "metahumans/crew_girl4/crew_girl4_head_bust.obj",
+      "fullBodyWorldGlb": "../web/models/world/crew_girl4.glb",
+      "lightstageViews": [
+        "metahumans/crew_girl4/view1_front.jpg",
+        "metahumans/crew_girl4/view2_3q_left.jpg",
+        "metahumans/crew_girl4/view3_3q_right.jpg",
+        "metahumans/crew_girl4/view4_back.jpg"
+      ]
+    },
+    {
+      "id": "crew_girl5",
+      "headBustObj": "metahumans/crew_girl5/crew_girl5_head_bust.obj",
+      "fullBodyWorldGlb": "../web/models/world/crew_girl5.glb",
+      "lightstageViews": [
+        "metahumans/crew_girl5/view1_front.jpg",
+        "metahumans/crew_girl5/view2_3q_left.jpg",
+        "metahumans/crew_girl5/view3_3q_right.jpg",
+        "metahumans/crew_girl5/view4_back.jpg"
+      ]
+    },
+    {
+      "id": "crew_girl6",
+      "headBustObj": "metahumans/crew_girl6/crew_girl6_head_bust.obj",
+      "fullBodyWorldGlb": "../web/models/world/crew_girl6.glb",
+      "lightstageViews": [
+        "metahumans/crew_girl6/view1_front.jpg",
+        "metahumans/crew_girl6/view2_3q_left.jpg",
+        "metahumans/crew_girl6/view3_3q_right.jpg",
+        "metahumans/crew_girl6/view4_back.jpg"
+      ]
+    },
+    {
+      "id": "crew_girl7",
+      "headBustObj": "metahumans/crew_girl7/crew_girl7_head_bust.obj",
+      "fullBodyWorldGlb": "../web/models/world/crew_girl7.glb",
+      "lightstageViews": [
+        "metahumans/crew_girl7/view1_front.jpg",
+        "metahumans/crew_girl7/view2_3q_left.jpg",
+        "metahumans/crew_girl7/view3_3q_right.jpg",
+        "metahumans/crew_girl7/view4_back.jpg"
+      ]
+    },
+    {
+      "id": "crew_girl8",
+      "headBustObj": "metahumans/crew_girl8/crew_girl8_head_bust.obj",
+      "fullBodyWorldGlb": "../web/models/world/crew_girl8.glb",
+      "lightstageViews": [
+        "metahumans/crew_girl8/view1_front.jpg",
+        "metahumans/crew_girl8/view2_3q_left.jpg",
+        "metahumans/crew_girl8/view3_3q_right.jpg",
+        "metahumans/crew_girl8/view4_back.jpg"
+      ]
+    },
+    {
+      "id": "crew_girl9",
+      "headBustObj": "metahumans/crew_girl9/crew_girl9_head_bust.obj",
+      "fullBodyWorldGlb": "../web/models/world/crew_girl9.glb",
+      "lightstageViews": [
+        "metahumans/crew_girl9/view1_front.jpg",
+        "metahumans/crew_girl9/view2_3q_left.jpg",
+        "metahumans/crew_girl9/view3_3q_right.jpg",
+        "metahumans/crew_girl9/view4_back.jpg"
+      ]
+    },
+    {
+      "id": "crew_girl10",
+      "headBustObj": "metahumans/crew_girl10/crew_girl10_head_bust.obj",
+      "fullBodyWorldGlb": "../web/models/world/crew_girl10.glb",
+      "lightstageViews": [
+        "metahumans/crew_girl10/view1_front.jpg",
+        "metahumans/crew_girl10/view2_3q_left.jpg",
+        "metahumans/crew_girl10/view3_3q_right.jpg",
+        "metahumans/crew_girl10/view4_back.jpg"
       ]
     }
   ]

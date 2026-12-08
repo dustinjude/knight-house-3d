@@ -75,7 +75,17 @@ Inside Unreal Editor's Content Browser:
 
 ---
 
-## Step 6 — Hand the Keys to Claude Code on Your Mac!
+## Step 6 — Connect Live 2012–13 Story Director Server (1 min)
+
+Run the Node Consequence Director backend (zero dependencies, 42 packs, 1,155 tests) alongside UE5:
+```bash
+node server/director-server.mjs --port 8787 --no-open
+```
+In Blueprint or C++, call **`UKnightHouseDirectorSubsystem::ConnectToDirectorServer("http://127.0.0.1:8787")`** — UE5 receives real-time SSE `view` / `ripple` events and can drive the year via `SendStartScenario`, `SendAdvanceBeat`, `SendChooseOption`, `SendWorldReaction`, and `SendMiniGameResult`, synced with the 3D/phone UI at the same time.
+
+---
+
+## Step 7 — Hand the Keys to Claude Code on Your Mac!
 
 Open Terminal in `~/Projects/knight-house` and run `claude`, then paste:
-> *"Read `ue5-handoff/CLAUDE_UE5_HANDOFF.md` and `ue5-handoff/data/DT_Cast36.json`. My Unreal Engine project is at `~/Projects/KnightHouseUE` on a Mac M5 Max 128 GB. Help me build the Consequence Director subsystem, interactive room activities (Garage Beer Pong, Living Room DJ Booth, Movie Room Projector), MetaHuman NPC dialogue triggers, and native iOS packaging for my iPhone 18 Pro Max."*
+> *"Read `ue5-handoff/CLAUDE_UE5_HANDOFF.md`, `ue5-handoff/data/DT_Cast36.json`, `DT_Venues33.json`, and `DT_Scenarios42.json`. My Unreal Engine project is at `~/Projects/KnightHouseUE` on a Mac M5 Max 128 GB. Help me wire `UKnightHouseDirectorSubsystem` (live HTTP/SSE mode at `http://127.0.0.1:8787`), interactive room activities (Garage Beer Pong, Living Room DJ Booth, Movie Room Projector), MetaHuman NPC dialogue triggers, and native iOS packaging for my iPhone 18 Pro Max."*

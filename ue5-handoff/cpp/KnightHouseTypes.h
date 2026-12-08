@@ -72,6 +72,77 @@ struct FKHCharacterRow : public FTableRowBase
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "KnightHouse|Cast")
     FString Notes;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "KnightHouse|Cast")
+    FString Lore;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "KnightHouse|Cast")
+    FString Tags;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "KnightHouse|Cast")
+    FString TextStyle;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "KnightHouse|Cast")
+    FString FriendLinks;
+};
+
+/** Row struct matching ue5-handoff/data/DT_Venues33.json */
+USTRUCT(BlueprintType)
+struct FKHVenueRow : public FTableRowBase
+{
+    GENERATED_BODY()
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "KnightHouse|Venue")
+    FString DisplayName;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "KnightHouse|Venue")
+    FString Kind;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "KnightHouse|Venue")
+    FString Area;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "KnightHouse|Venue")
+    FString UeLevel;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "KnightHouse|Venue")
+    FString Spots;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "KnightHouse|Venue")
+    FString PalettePrimary;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "KnightHouse|Venue")
+    FString PaletteSecondary;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "KnightHouse|Venue")
+    FString BackdropImage;
+};
+
+/** Row struct matching ue5-handoff/data/DT_Scenarios42.json */
+USTRUCT(BlueprintType)
+struct FKHScenarioPackRow : public FTableRowBase
+{
+    GENERATED_BODY()
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "KnightHouse|Scenario")
+    FString Title;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "KnightHouse|Scenario")
+    FString Kind;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "KnightHouse|Scenario")
+    FName VenueId;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "KnightHouse|Scenario")
+    FString UeLevel;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "KnightHouse|Scenario")
+    bool bHosted = false;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "KnightHouse|Scenario")
+    int32 BeatCount = 0;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "KnightHouse|Scenario")
+    int32 ChoiceCount = 0;
 };
 
 /** Live mutable relationship state for each of the 36 UCF characters */
@@ -108,7 +179,7 @@ struct FKHCharacterState
     TArray<FString> Memories;
 };
 
-/** House-wide Friday night meters for 14431 Stamford Cir */
+/** House-wide meters for Knight House (2012-13 Consequence Director + Legacy fields) */
 USTRUCT(BlueprintType)
 struct FKHHouseMeters
 {
@@ -127,6 +198,12 @@ struct FKHHouseMeters
     int32 CampusRep = 55;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "KnightHouse|Meters")
+    int32 Mess = 15;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "KnightHouse|Meters")
+    int32 Drama = 12;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "KnightHouse|Meters")
     int32 GrizzlyChaos = 15;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "KnightHouse|Meters")
@@ -134,6 +211,90 @@ struct FKHHouseMeters
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "KnightHouse|Meters")
     bool bCrossGroupPresent = false;
+};
+
+/** Live choice option streamed from /api/stream or /api/state */
+USTRUCT(BlueprintType)
+struct FKHDirectorChoiceOption
+{
+    GENERATED_BODY()
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "KnightHouse|DirectorLive")
+    FString OptionId;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "KnightHouse|DirectorLive")
+    FString Label;
+};
+
+/** Active night state hydrated from the Consequence Director JSON view */
+USTRUCT(BlueprintType)
+struct FKHDirectorScenarioView
+{
+    GENERATED_BODY()
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "KnightHouse|DirectorLive")
+    bool bActive = false;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "KnightHouse|DirectorLive")
+    FName ScenarioId;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "KnightHouse|DirectorLive")
+    FString Title;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "KnightHouse|DirectorLive")
+    FName VenueId;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "KnightHouse|DirectorLive")
+    FString VenueName;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "KnightHouse|DirectorLive")
+    FString PhaseLabel;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "KnightHouse|DirectorLive")
+    int32 BeatIndex = 0;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "KnightHouse|DirectorLive")
+    int32 BeatTotal = 0;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "KnightHouse|DirectorLive")
+    TArray<FName> PresentIds;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "KnightHouse|DirectorLive")
+    FString ChoicePrompt;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "KnightHouse|DirectorLive")
+    TArray<FKHDirectorChoiceOption> ChoiceOptions;
+};
+
+/** Full snapshot of the Consequence Director view for Blueprint HUD & level streaming */
+USTRUCT(BlueprintType)
+struct FKHDirectorLiveView
+{
+    GENERATED_BODY()
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "KnightHouse|DirectorLive")
+    FName PlayerId;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "KnightHouse|DirectorLive")
+    FString PlayerName;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "KnightHouse|DirectorLive")
+    FString DateIso;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "KnightHouse|DirectorLive")
+    FString DateLabel;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "KnightHouse|DirectorLive")
+    FString TimeLabel;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "KnightHouse|DirectorLive")
+    int32 MinutesOfDay = 1020;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "KnightHouse|DirectorLive")
+    FString LatestNarration;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "KnightHouse|DirectorLive")
+    FKHDirectorScenarioView Scenario;
 };
 
 /** Consequence mutation payload from any dialogue choice or room activity */

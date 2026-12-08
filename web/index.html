@@ -455,6 +455,29 @@
       background: rgba(56, 232, 255, 0.22); color: var(--cyan); font-weight: 800; font-size: 12px;
     }
 
+    /* Off-campus Illustrated Venue Backdrop (Chillers, Aero, Sports Bar, Bounce House, Memory Mall, EDC, Cocoa Beach, Downtown) */
+    #venueBackdrop {
+      position: fixed; inset: 0; z-index: 2; pointer-events: none;
+      opacity: 0; transition: opacity 0.65s ease; overflow: hidden; background: #070a12;
+    }
+    #venueBackdrop.show { opacity: 1; }
+    #venueBackdropImg {
+      position: absolute; inset: -4%; width: 108%; height: 108%; object-fit: cover; object-position: center;
+      filter: saturate(1.06) contrast(1.04) brightness(0.92);
+      animation: kenBurnsVenue 28s ease-in-out infinite alternate;
+      will-change: transform;
+    }
+    @keyframes kenBurnsVenue {
+      0% { transform: scale(1.0) translate3d(0%, 0%, 0); }
+      100% { transform: scale(1.06) translate3d(-1.4%, -0.8%, 0); }
+    }
+    .venue-backdrop-scrim {
+      position: absolute; inset: 0;
+      background:
+        radial-gradient(circle at 50% 38%, rgba(8, 12, 24, 0.04) 0%, rgba(5, 8, 16, 0.56) 100%),
+        linear-gradient(180deg, rgba(6, 9, 18, 0.42) 0%, transparent 24%, transparent 56%, rgba(6, 9, 18, 0.88) 100%);
+    }
+
     /* Clean screenshot mode */
     body.clean .top-hud, body.clean .dock, body.clean .joy, body.clean .toast, body.clean .drawer, body.clean .pin-banner, body.clean .morning-banner, body.clean .interact-pill, body.clean .scene-card, body.clean .pong-modal, body.clean .dj-modal, body.clean .drive-modal, body.clean .snap-modal, body.clean .ending-modal, body.clean .minimap-wrap, body.clean .speech-layer, body.clean #partyModal {
       display: none !important;
@@ -463,6 +486,10 @@
 </head>
 <body>
   <canvas id="gl"></canvas>
+  <div id="venueBackdrop" aria-hidden="true">
+    <img id="venueBackdropImg" alt="" />
+    <div class="venue-backdrop-scrim" id="venueBackdropScrim"></div>
+  </div>
   <div class="vignette"></div>
   <div class="speech-layer" id="speechLayer"></div>
 

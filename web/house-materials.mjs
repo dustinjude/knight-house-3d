@@ -110,6 +110,46 @@ export function makeMovieScreenTex() {
   return finalizeTex(c, 1, 1, true);
 }
 
+export function makeSoftGlowTex(innerRgba = 'rgba(255,244,210,1)', midRgba = 'rgba(255,168,68,0.45)') {
+  const c = makeCanvas(128, 128);
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(64, 64, 2, 64, 64, 62);
+  g.addColorStop(0.0, innerRgba);
+  g.addColorStop(0.32, midRgba);
+  g.addColorStop(1.0, 'rgba(255,120,24,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(c);
+  tex.encoding = THREE.sRGBEncoding;
+  return tex;
+}
+
+export function makeFlameTex() {
+  const c = makeCanvas(128, 256);
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 128, 256);
+  const drawTongue = (cx, baseY, rx, ry, topColor, midColor) => {
+    const g = ctx.createRadialGradient(cx, baseY - ry * 0.28, 2, cx, baseY - ry * 0.42, ry);
+    g.addColorStop(0.0, topColor);
+    g.addColorStop(0.45, midColor);
+    g.addColorStop(0.85, 'rgba(255,72,12,0.28)');
+    g.addColorStop(1.0, 'rgba(255,40,0,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(cx - rx, baseY);
+    ctx.bezierCurveTo(cx - rx * 1.05, baseY - ry * 0.5, cx - rx * 0.35, baseY - ry * 0.9, cx, baseY - ry);
+    ctx.bezierCurveTo(cx + rx * 0.35, baseY - ry * 0.9, cx + rx * 1.05, baseY - ry * 0.5, cx + rx, baseY);
+    ctx.closePath();
+    ctx.fill();
+  };
+  drawTongue(42, 232, 26, 148, 'rgba(255,190,65,0.85)', 'rgba(255,105,20,0.65)');
+  drawTongue(86, 234, 26, 152, 'rgba(255,180,60,0.85)', 'rgba(255,95,18,0.65)');
+  drawTongue(64, 240, 38, 206, 'rgba(255,250,210,0.98)', 'rgba(255,148,38,0.82)');
+  const tex = new THREE.CanvasTexture(c);
+  tex.encoding = THREE.sRGBEncoding;
+  return tex;
+}
+
 export function makeTvScreenTex() {
   const c = makeCanvas(512, 288);
   const ctx = c.getContext('2d');
