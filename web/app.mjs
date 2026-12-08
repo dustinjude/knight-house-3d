@@ -561,6 +561,7 @@ const player = {
 let cameraGoal = null;
 let lastUserCamAt = 0;
 let venueBackdropActive = false;
+let activeRoomHint = 'pool';
 
 function markUserCameraControl() {
   cameraGoal = null;
@@ -622,6 +623,7 @@ function syncCutawayBtn(mode) {
 function glideToRoom(key, duration = 1.05, { userTriggered = false } = {}) {
   const wp = ROOM_WAYPOINTS[key];
   if (!wp) return false;
+  activeRoomHint = key;
   if (userTriggered) lastUserCamAt = 0;
   const cut = typeof wp.cutaway === 'number' ? wp.cutaway : (wp.cutaway ? 2 : 0);
   player.droneMode = cut > 0;
@@ -632,7 +634,8 @@ function glideToRoom(key, duration = 1.05, { userTriggered = false } = {}) {
   const dir = look.sub(toPos).normalize();
   const toYaw = Math.atan2(-dir.x, -dir.z);
   const toPitch = Math.asin(Math.max(-0.92, Math.min(0.85, dir.y)));
-  if (manualMode || duration <= 0.05) {
+  const crossCut = player.pos.distanceTo(toPos) > 7.5 || Math.abs(player.pos.y - toPos.y) > 1.8;
+  if (manualMode || duration <= 0.05 || crossCut) {
     cameraGoal = null;
     player.pos.copy(toPos);
     player.yaw = toYaw;
@@ -658,6 +661,7 @@ function jumpToRoom(key) {
   cameraGoal = null;
   const wp = ROOM_WAYPOINTS[key];
   if (!wp) return;
+  activeRoomHint = key;
   player.pos.set(...wp.pos);
   const cut = typeof wp.cutaway === 'number' ? wp.cutaway : (wp.cutaway ? 2 : 0);
   player.droneMode = cut > 0;
@@ -794,11 +798,40 @@ function togglePinMode(force) {
   document.getElementById('btnPin').classList.toggle('active', next);
 }
 
-// --- Touch Look Drag + Virtual Joystick + Keyboard ---
+const embeddedInShell = typeof window !== 'undefined' && window.parent && window.parent !== window;
+
+// --- Touch Look Drag + Hover Raycast + Click Hotspots ---
+const hoverTag = document.getElementById('hoverTag');
 let lookTouchId = null;
+let downClientX = 0;
+let downClientY = 0;
 let lastLookX = 0;
 let lastLookY = 0;
 let pointerDownAt = 0;
+let lastHoverCheckAt = 0;
+
+function resolvePickAction(hitObj) {
+  let cur = hitObj;
+  while (cur) {
+    if (cur.userData?.khAction) return { action: cur.userData.khAction, name: cur.name || cur.userData.khAction.label };
+    cur = cur.parent;
+  }
+  return null;
+}
+
+function setHoverTip(x, y, text) {
+  if (!hoverTag) return;
+  if (!text || venueBackdropActive) {
+    hoverTag.hidden = true;
+    canvas.style.cursor = '';
+    return;
+  }
+  canvas.style.cursor = 'pointer';
+  hoverTag.textContent = text;
+  hoverTag.style.left = `${x}px`;
+  hoverTag.style.top = `${y}px`;
+  hoverTag.hidden = false;
+}
 
 canvas.addEventListener('pointerdown', e => {
   if (pinDebugger.pinMode) {
@@ -806,35 +839,111 @@ canvas.addEventListener('pointerdown', e => {
     return;
   }
   lookTouchId = e.pointerId;
+  downClientX = e.clientX;
+  downClientY = e.clientY;
   lastLookX = e.clientX;
   lastLookY = e.clientY;
   pointerDownAt = performance.now();
+  setHoverTip(0, 0, '');
   canvas.setPointerCapture(e.pointerId);
 });
+
 canvas.addEventListener('pointermove', e => {
-  if (e.pointerId !== lookTouchId || pinDebugger.pinMode) return;
-  markUserCameraControl();
-  const dx = e.clientX - lastLookX;
-  const dy = e.clientY - lastLookY;
-  lastLookX = e.clientX;
-  lastLookY = e.clientY;
-  player.yaw -= dx * 0.0046;
-  player.pitch = Math.max(-1.2, Math.min(1.0, player.pitch - dy * 0.0042));
-  syncCamera();
+  if (e.pointerId === lookTouchId && !pinDebugger.pinMode) {
+    markUserCameraControl();
+    const dx = e.clientX - lastLookX;
+    const dy = e.clientY - lastLookY;
+    lastLookX = e.clientX;
+    lastLookY = e.clientY;
+    player.yaw -= dx * 0.0046;
+    player.pitch = Math.max(-1.2, Math.min(1.0, player.pitch - dy * 0.0042));
+    syncCamera();
+    return;
+  }
+  if (!embeddedInShell || lookTouchId !== null || venueBackdropActive || pinDebugger.pinMode) return;
+  const now = performance.now();
+  if (now - lastHoverCheckAt < 110) return;
+  lastHoverCheckAt = now;
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const ndc = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+  if (grizzly.loaded && grizzly.group.visible && raycaster.intersectObject(grizzly.group, true).length) {
+    setHoverTip(e.clientX, e.clientY, '🐾 Grizzly · Pet & Zoomies');
+    return;
+  }
+  for (const actor of castActors.values()) {
+    if (!actor.loaded || !actor.group.visible) continue;
+    if (raycaster.intersectObject(actor.group, true).length) {
+      const meta = directorBridge?.getActorMeta?.(actor.id);
+      const moodBit = meta?.mood ? ` (${meta.mood})` : '';
+      setHoverTip(e.clientX, e.clientY, `💬 ${meta?.name || actor.directorName || actor.label.split(' (')[0]}${moodBit} · Talk`);
+      return;
+    }
+  }
+  const propHits = raycaster.intersectObjects(world.pickables, true);
+  if (propHits.length) {
+    const info = resolvePickAction(propHits[0].object);
+    if (info?.action) {
+      setHoverTip(e.clientX, e.clientY, `✨ ${info.action.label}`);
+      return;
+    }
+  }
+  setHoverTip(0, 0, '');
 });
+
+canvas.addEventListener('pointerleave', () => setHoverTip(0, 0, ''));
+
 canvas.addEventListener('pointerup', e => {
   if (e.pointerId === lookTouchId) {
-    if (performance.now() - pointerDownAt < 220) {
+    const moved = Math.hypot(e.clientX - downClientX, e.clientY - downClientY);
+    if (performance.now() - pointerDownAt < 250 && moved < 9 && !venueBackdropActive) {
       const rect = canvas.getBoundingClientRect();
       const ndc = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
       raycaster.setFromCamera(ndc, camera);
-      if (raycaster.intersectObject(grizzly.group, true).length) {
-        sendEvent({actionType: 'pet_grizzly', targetId: 'grizzly'});
+      if (grizzly.loaded && grizzly.group.visible && raycaster.intersectObject(grizzly.group, true).length) {
+        if (embeddedInShell) {
+          grizzly.zoomieTimer = 4.5;
+          setGrizzlyAnim('Run');
+          directorBridge?.postToShell?.({ type: 'world_action', reactionType: 'pet_fed', targetId: 'grizzly', label: 'Pet Grizzly' });
+        } else {
+          sendEvent({actionType: 'pet_grizzly', targetId: 'grizzly'});
+        }
       } else {
+        let hitActor = null;
         for (const actor of castActors.values()) {
+          if (!actor.loaded || !actor.group.visible) continue;
           if (raycaster.intersectObject(actor.group, true).length) {
-            interactWithCast(actor.id);
+            hitActor = actor;
             break;
+          }
+        }
+        if (hitActor) {
+          if (embeddedInShell) {
+            const dx = player.pos.x - hitActor.group.position.x;
+            const dz = player.pos.z - hitActor.group.position.z;
+            hitActor.group.rotation.y = Math.atan2(dx, dz);
+            const meta = directorBridge?.getActorMeta?.(hitActor.id);
+            directorBridge?.postToShell?.({
+              type: 'pick_character',
+              dirId: meta?.dirId || hitActor.id,
+              actorId: hitActor.id,
+              screenX: e.clientX,
+              screenY: e.clientY,
+            });
+          } else {
+            interactWithCast(hitActor.id);
+          }
+        } else if (embeddedInShell) {
+          const propHits = raycaster.intersectObjects(world.pickables, true);
+          const picked = propHits.length ? resolvePickAction(propHits[0].object) : null;
+          if (picked?.action) {
+            const act = picked.action;
+            if (act.kind === 'launch_minigame') {
+              directorBridge?.postToShell?.({ type: 'launch_minigame', game: act.game, label: act.label });
+            } else {
+              directorBridge?.postToShell?.({ type: 'world_action', reactionType: act.reactionType, label: act.label });
+            }
           }
         }
       }
@@ -1316,57 +1425,107 @@ function interactWithCast(actorId) {
 const _projVec = new THREE.Vector3();
 function updateSpeechBubbles() {
   if (!speechLayer) return;
-  const blocked = player.droneMode || drawerOpen || activeSceneId || pongModal?.classList.contains('open') || djModal?.classList.contains('open') || driveModal?.classList.contains('open') || snapModal?.classList.contains('open') || partyModal?.classList.contains('open') || endingModal?.classList.contains('open');
+  const blocked = venueBackdropActive || player.droneMode || drawerOpen || activeSceneId || pongModal?.classList.contains('open') || djModal?.classList.contains('open') || driveModal?.classList.contains('open') || snapModal?.classList.contains('open') || partyModal?.classList.contains('open') || endingModal?.classList.contains('open');
   if (blocked) {
     for (const el of bubbleEls.values()) el.style.display = 'none';
     return;
   }
   const W = window.innerWidth;
   const H = window.innerHeight;
+  const cleanOn = document.body.classList.contains('clean');
+  const maxDist = (embeddedInShell || cleanOn) ? 14.5 : 6.2;
+  const maxDy = embeddedInShell ? 3.5 : 2.2;
   const candidates = [];
   for (const actor of castActors.values()) {
     if (!actor.loaded || !actor.group.visible) continue;
     const dist = player.pos.distanceTo(actor.group.position);
-    if (dist > 6.2 || Math.abs(player.pos.y - (actor.group.position.y + 1.5)) > 2.2) continue;
+    if (dist > maxDist || Math.abs(player.pos.y - (actor.group.position.y + 1.5)) > maxDy) continue;
     _projVec.set(actor.group.position.x, actor.group.position.y + (actor.height || 1.72) + 0.22, actor.group.position.z);
     _projVec.project(camera);
     if (_projVec.z >= 1 || _projVec.z < -1) continue;
     const sx = (_projVec.x * 0.5 + 0.5) * W;
     const sy = (-_projVec.y * 0.5 + 0.5) * H;
-    if (sx < 40 || sx > W - 40 || sy < 115 || sy > H - 115) continue;
+    if (sx < 44 || sx > W - 44 || sy < 84 || sy > H - 96) continue;
     const live = directorBridge?.getSpeechForActor(actor.id);
+    const meta = directorBridge?.getActorMeta?.(actor.id);
+    if (embeddedInShell && !live && !actor.staged && dist > 8.2) continue;
     const rumor = gossipEngine.getRumorForActor(actor.id);
-    const quip = live?.text || rumor || (CAST_QUIPS[actor.id] || (() => 'Go Knights!'))();
-    const dispName = live?.name || actor.directorName || actor.label.split(' (')[0];
-    candidates.push({id: actor.id, name: dispName, text: quip, sx, sy, dist: live ? dist * 0.35 : dist, isDog: false});
+    const dispName = live?.name || meta?.name || actor.directorName || actor.label.split(' (')[0];
+    let text = '';
+    let isLive = false;
+    if (live?.text) {
+      text = live.text;
+      isLive = true;
+    } else if (embeddedInShell && directorBridge?.isActive?.()) {
+      text = meta?.mood && meta.mood !== 'chill' ? `· ${meta.mood}` : '';
+    } else {
+      text = rumor || (CAST_QUIPS[actor.id] || (() => 'Go Knights!'))();
+      isLive = true;
+    }
+    const score = isLive ? dist * 0.25 : dist + (actor.staged ? 0 : 4.0);
+    candidates.push({id: actor.id, name: dispName, text, sx, sy, dist: score, isDog: false, isLive});
   }
   if (grizzly.loaded) {
     const gDist = player.pos.distanceTo(grizzly.group.position);
-    if (gDist <= 7.5) {
+    if (gDist <= maxDist) {
       _projVec.set(grizzly.group.position.x, grizzly.group.position.y + 0.96, grizzly.group.position.z);
       _projVec.project(camera);
       if (_projVec.z < 1 && _projVec.z >= -1) {
         const sx = (_projVec.x * 0.5 + 0.5) * W;
         const sy = (-_projVec.y * 0.5 + 0.5) * H;
-        if (sx >= 40 && sx <= W - 40 && sy >= 115 && sy <= H - 115) {
-          candidates.push({id: 'grizzly', name: 'Grizzly 🐾', text: grizzly.zoomieTimer > 0 ? 'ZOOMIES!! *woof!*' : '*happy tail wag*', sx, sy, dist: gDist, isDog: true});
+        if (sx >= 44 && sx <= W - 44 && sy >= 84 && sy <= H - 96) {
+          candidates.push({
+            id: 'grizzly',
+            name: 'Grizzly 🐾',
+            text: grizzly.zoomieTimer > 0 ? 'ZOOMIES!! *woof!*' : (embeddedInShell ? '· pet' : '*happy tail wag*'),
+            sx, sy,
+            dist: grizzly.zoomieTimer > 0 ? gDist * 0.3 : gDist + 1.5,
+            isDog: true,
+            isLive: grizzly.zoomieTimer > 0,
+          });
         }
       }
     }
   }
   candidates.sort((a, b) => a.dist - b.dist);
   const shownIds = new Set();
-  for (const c of candidates.slice(0, 2)) {
+  for (const c of candidates.slice(0, embeddedInShell ? 4 : 2)) {
     shownIds.add(c.id);
     let el = bubbleEls.get(c.id);
     if (!el) {
       el = document.createElement('div');
-      el.className = 'speech-bubble' + (c.isDog ? ' dog' : '');
-      el.onclick = () => (c.isDog ? sendEvent({actionType: 'pet_grizzly', targetId: 'grizzly'}) : interactWithCast(c.id));
       speechLayer.appendChild(el);
       bubbleEls.set(c.id, el);
     }
-    el.innerHTML = `<b>${escHtml(c.name)}</b>${escHtml(c.text)}`;
+    el.className = 'speech-bubble' + (c.isDog ? ' dog' : '') + (c.isLive ? ' is-live' : ' is-nameplate');
+    el.onclick = (ev) => {
+      ev.stopPropagation();
+      if (c.isDog) {
+        if (embeddedInShell) {
+          grizzly.zoomieTimer = 4.5;
+          setGrizzlyAnim('Run');
+          directorBridge?.postToShell?.({ type: 'world_action', reactionType: 'pet_fed', targetId: 'grizzly', label: 'Pet Grizzly' });
+        } else {
+          sendEvent({actionType: 'pet_grizzly', targetId: 'grizzly'});
+        }
+        return;
+      }
+      if (embeddedInShell) {
+        const m = directorBridge?.getActorMeta?.(c.id);
+        directorBridge?.postToShell?.({
+          type: 'pick_character',
+          dirId: m?.dirId || c.id,
+          actorId: c.id,
+          screenX: ev.clientX,
+          screenY: ev.clientY,
+        });
+      } else {
+        interactWithCast(c.id);
+      }
+    };
+    const b = document.createElement('b');
+    b.textContent = c.name;
+    el.replaceChildren(b, document.createTextNode(c.text ? (c.isLive ? c.text : ` ${c.text}`) : ''));
     el.style.left = `${c.sx.toFixed(0)}px`;
     el.style.top = `${c.sy.toFixed(0)}px`;
     el.style.display = 'block';
@@ -2668,6 +2827,72 @@ window.addEventListener('resize', () => {
   if (!venueBackdropActive) renderer.render(scene, camera);
 });
 
+function setExploreMode(on) {
+  const active = Boolean(on);
+  document.body.classList.toggle('explore-on', active);
+  if (active) {
+    cameraGoal = null;
+    player.droneMode = false;
+    if (tourActive) toggleCinematicTour(false);
+    markUserCameraControl();
+  }
+}
+
+function captureSnapData() {
+  if (cameraGoal) {
+    player.pos.copy(cameraGoal.toPos);
+    player.yaw = cameraGoal.toYaw;
+    player.pitch = cameraGoal.toPitch;
+    cameraGoal = null;
+    syncCamera();
+  }
+  if (!venueBackdropActive) renderer.render(scene, camera);
+  let photo = null;
+  try {
+    const srcW = canvas.width || 1280;
+    const srcH = canvas.height || 720;
+    const scale = Math.min(1, 720 / Math.max(1, srcW));
+    const outCanvas = document.createElement('canvas');
+    outCanvas.width = Math.max(320, Math.round(srcW * scale));
+    outCanvas.height = Math.max(180, Math.round(srcH * scale));
+    const ctx = outCanvas.getContext('2d');
+    if (ctx) {
+      if (venueBackdropActive) {
+        const img = document.getElementById('venueBackdropImg');
+        if (img?.complete && img.naturalWidth) ctx.drawImage(img, 0, 0, outCanvas.width, outCanvas.height);
+        else ctx.drawImage(canvas, 0, 0, outCanvas.width, outCanvas.height);
+      } else {
+        ctx.drawImage(canvas, 0, 0, outCanvas.width, outCanvas.height);
+      }
+      for (const q of [0.78, 0.65, 0.52]) {
+        const url = outCanvas.toDataURL('image/jpeg', q);
+        photo = url;
+        if (url.length < 130000) break;
+      }
+    }
+  } catch {
+    photo = null;
+  }
+  const withIds = [];
+  if (!venueBackdropActive) {
+    const W = window.innerWidth || 1280;
+    const H = window.innerHeight || 720;
+    for (const actor of castActors.values()) {
+      if (!actor.loaded || !actor.group.visible) continue;
+      if (player.pos.distanceTo(actor.group.position) > 15) continue;
+      _projVec.set(actor.group.position.x, actor.group.position.y + 1.2, actor.group.position.z).project(camera);
+      if (_projVec.z >= 1 || _projVec.z < -1) continue;
+      const sx = (_projVec.x * 0.5 + 0.5) * W;
+      const sy = (-_projVec.y * 0.5 + 0.5) * H;
+      if (sx >= 20 && sx <= W - 20 && sy >= 40 && sy <= H - 40) {
+        const meta = directorBridge?.getActorMeta?.(actor.id);
+        if (meta?.dirId && !withIds.includes(meta.dirId)) withIds.push(meta.dirId);
+      }
+    }
+  }
+  return { photo, with: withIds, room: activeRoomHint || null };
+}
+
 directorBridge = createDirector3DBridge({
   castActors,
   grizzly,
@@ -2681,6 +2906,8 @@ directorBridge = createDirector3DBridge({
   glideToRoom,
   stageCastForRoom,
   setVenueBackdrop,
+  setExploreMode,
+  captureSnap: captureSnapData,
   canAutoCamera: () => performance.now() - lastUserCamAt > 10000,
 });
 directorBridge.connect();
@@ -2693,6 +2920,8 @@ window.__kh = {
   glideToRoom,
   stageCastForRoom,
   setVenueBackdrop,
+  setExploreMode,
+  captureSnapData,
   setPose(x, y, z, lx, ly, lz) {
     player.droneMode = false;
     world.setCutaway(0);
@@ -2804,6 +3033,8 @@ window.__kh = {
   juliaLoaded: () => Boolean(castActors.get('julia')?.loaded),
   juliaStats: () => castActors.get('julia')?.modelStats || null,
   houseLoaded: () => Boolean(world.isReady?.()),
+  heroPropsLoaded: () => [...(world.heroPropsLoaded || [])],
+  pickableNames: () => [...new Set(world.pickables.map((p) => p?.name).filter(Boolean))],
   castLoadedCount: () => loadedCastCount,
   castExpectedCount: () => CAST_SPECS.length,
   castStats: () => Object.fromEntries([...castActors.entries()].map(([k, v]) => [k, v.modelStats])),

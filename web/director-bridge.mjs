@@ -16,14 +16,14 @@ export const DIRECTOR_TO_ACTOR = {
   johannes: 'crew_guy7',
   dustin: 'crew_guy9',
   leah: 'crew_girl3',
-  alysia: 'crew_girl1',
+  izzy: 'crew_girl1',
   caroline: 'crew_girl5',
-  jacqueline: 'crew_girl7',
+  adriana: 'crew_girl7',
   lisa: 'crew_girl8',
-  michelle: 'crew_girl9',
-  rachel_main: 'crew_girl10',
+  camille: 'crew_girl9',
+  celeste: 'crew_girl10',
   mikey: 'crew_guy6',
-  gabe: 'crew_guy1',
+  ryan: 'crew_guy1',
 };
 
 export const ACTOR_TO_DIRECTOR = Object.fromEntries(
@@ -233,6 +233,8 @@ export function createDirector3DBridge({
   stageCastForRoom,
   setVenueBackdrop,
   canAutoCamera,
+  setExploreMode,
+  captureSnap,
 }) {
   let active = false;
   let latestView = null;
@@ -358,6 +360,18 @@ export function createDirector3DBridge({
         lastNarrationHint = out.text;
         const tag = latestView?.scenario?.phase?.label || (latestView?.scenario?.title ?? 'HOUSE');
         showToast(latestView?.scenario?.title || 'Knight House', out.text, latestView?.date?.time || '', tag);
+        const lower = out.text.toLowerCase();
+        const present = latestView?.scenario?.present || [];
+        for (const c of latestView?.cast || []) {
+          const actId = DIRECTOR_TO_ACTOR[c.id];
+          if (!actId || (present.length && !present.includes(c.id))) continue;
+          const first = String(c.name || c.displayName || '').toLowerCase();
+          if (first && lower.includes(first) && !liveSpeech.has(actId)) {
+            const snippet = out.text.length > 72 ? `${out.text.slice(0, 69)}…` : out.text;
+            liveSpeech.set(actId, { name: c.displayName || c.name, text: snippet, until: now + 4500 });
+            break;
+          }
+        }
       } else if (out.type === 'chat' && out.message?.text) {
         const fromId = out.message.from;
         const person = (latestView?.cast || []).find((c) => c.id === fromId);
@@ -374,7 +388,14 @@ export function createDirector3DBridge({
         const person = (latestView?.cast || []).find((c) => c.id === fromId);
         const sender = person?.displayName || fromId || 'House';
         if (actId && r.dialogue) {
-          liveSpeech.set(actId, { name: sender, text: r.dialogue, until: now + 12000 });
+          liveSpeech.set(actId, { name: sender, text: r.dialogue, until: now + 6500 });
+        }
+        const byId = r.bystanderId;
+        const byAct = DIRECTOR_TO_ACTOR[byId];
+        const byLine = r.bystanderReaction || r.bystanderLine;
+        if (byAct && byLine) {
+          const byPerson = (latestView?.cast || []).find((c) => c.id === byId);
+          liveSpeech.set(byAct, { name: byPerson?.displayName || byId, text: byLine, until: now + 6500 });
         }
       } else if (out.type === 'ripple') {
         handleRipple(out);
@@ -411,6 +432,31 @@ export function createDirector3DBridge({
 
   const embeddedInShell = typeof window !== 'undefined' && window.parent && window.parent !== window;
 
+  function postToShell(payload) {
+    if (!embeddedInShell) return false;
+    try {
+      window.parent.postMessage({ khDirector: 'event', ...(payload ?? {}) }, location.origin);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function getActorMeta(actorId) {
+    const dirId = ACTOR_TO_DIRECTOR[actorId];
+    if (!dirId) return null;
+    const c = (latestView?.cast || []).find((x) => x.id === dirId);
+    if (!c) return { dirId, name: dirId };
+    return {
+      dirId: c.id,
+      name: c.displayName || c.name,
+      mood: c.mood || '',
+      status: c.rel?.status || 'none',
+      trust: c.rel?.trust ?? 50,
+      isResident: Boolean(c.isResident),
+    };
+  }
+
   if (typeof window !== 'undefined') {
     window.addEventListener('message', (ev) => {
       if (ev.origin !== location.origin) return;
@@ -434,6 +480,20 @@ export function createDirector3DBridge({
           manualRoomOverride = msg.room;
           glideToRoom?.(msg.room, 0.9, { userTriggered: true });
           if (latestView) stageCastForRoom?.(pickStagedCast(latestView, msg.room, lastNarrationHint));
+        }
+      } else if (msg.khDirector === 'explore') {
+        setExploreMode?.(Boolean(msg.on));
+      } else if (msg.khDirector === 'capture_snap') {
+        const snap = captureSnap?.() ?? null;
+        if (embeddedInShell) {
+          try {
+            window.parent.postMessage({ khDirector: 'snap_captured', requestId: msg.requestId ?? null, ...(snap ?? { photo: null, with: [], room: null }) }, location.origin);
+          } catch {}
+        }
+      } else if (msg.khDirector === 'grizzly_zoomies') {
+        if (grizzly) {
+          grizzly.zoomieTimer = 5.0;
+          setGrizzlyAnim?.('Run');
         }
       }
     });
@@ -474,6 +534,8 @@ export function createDirector3DBridge({
     connect,
     isActive: () => active,
     getView: () => latestView,
+    postToShell,
+    getActorMeta,
     getSpeechForActor(actorId) {
       const hit = liveSpeech.get(actorId);
       if (!hit) return null;

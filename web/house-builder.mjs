@@ -858,6 +858,8 @@ export function buildKnightHouseScene(scene, renderer) {
 
   // Backyard Set Dressing: 4 Adirondack Chairs around the Firepit + Lanai Drinks Cooler + Sun Loungers & Umbrella
   const adirondackMat = new THREE.MeshStandardMaterial({color: 0x8d5b3e, roughness: 0.78, envMapIntensity: 0.22});
+  const adirondackFallbackGroup = new THREE.Group();
+  root.add(adirondackFallbackGroup);
   for (let ai = 0; ai < 4; ai++) {
     const ang = ai * (Math.PI * 0.5) + 0.48;
     const chair = new THREE.Group();
@@ -876,12 +878,13 @@ export function buildKnightHouseScene(scene, renderer) {
       chair.add(leg);
     }
     chair.add(seat, back);
-    chair.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.name = 'Firepit Adirondack Chair'; pickables.push(o); } });
+    chair.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.name = 'Firepit Adirondack Chair'; o.userData.khAction = { kind: 'world_action', reactionType: 'joined_smoke_circle', label: 'Sit by the Firepit' }; pickables.push(o); } });
     chair.position.set(-4.2 + Math.cos(ang) * 2.25, 0.08, -14.2 + Math.sin(ang) * 2.25);
     chair.lookAt(-4.2, 0.35, -14.2);
-    root.add(chair);
+    adirondackFallbackGroup.add(chair);
   }
   const lanaiCooler = tag(new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.52, 0.52), new THREE.MeshStandardMaterial({color: 0x165aa6, roughness: 0.38})), 'Lanai Party Cooler');
+  lanaiCooler.userData.khAction = { kind: 'world_action', reactionType: 'bought_round', label: 'Grab Drinks from Cooler' };
   lanaiCooler.position.set(2.4, 0.34, -10.8);
   lanaiCooler.rotation.y = -0.35;
   lanaiCooler.castShadow = true;
@@ -1070,8 +1073,9 @@ export function buildKnightHouseScene(scene, renderer) {
     return inst;
   }
 
+  const heroPropsLoaded = [];
   async function loadHeroProps() {
-    // 1) Real 14431 Stamford Cir Fleet (FJ Cruiser, BMW M3, VW Golf, 1990s Sedan — zero trucks!)
+    // 1) Real Knight House Fleet (FJ Cruiser, BMW M3, VW Golf, 1990s Sedan)
     const fleet = [
       {file: 'prop_fj.glb', label: 'Toyota FJ Cruiser', len: 4.65, pos: [16.5, 0.08, 1.3], rotY: Math.PI - 0.06, env: 0.92},
       {file: 'prop_m3.glb', label: 'BMW M3 Coupe', len: 4.55, pos: [16.9, 0.08, 4.7], rotY: Math.PI + 0.05, env: 1.05},
@@ -1085,8 +1089,9 @@ export function buildKnightHouseScene(scene, renderer) {
         const car = normalizePropToSize(g.scene, v.len, 'max');
         car.position.set(...v.pos);
         car.rotation.y = v.rotY;
-        car.traverse(o => { if (o.isMesh) { o.name = v.label; pickables.push(o); } });
+        car.traverse(o => { if (o.isMesh) { o.name = v.label; o.userData.khAction = { kind: 'world_action', reactionType: 'suggested_road_trip', label: 'Pitch a Road Trip' }; pickables.push(o); } });
         root.add(car);
+        heroPropsLoaded.push(v.file.replace('.glb', ''));
       } catch (e) { console.warn(`${v.file} load skipped:`, e.message); }
     }
 
@@ -1099,9 +1104,10 @@ export function buildKnightHouseScene(scene, renderer) {
       sofa.rotation.y = Math.PI;
       sofa.traverse(o => { if (o.isMesh) { o.name = 'Main Living Room Luxury Sectional'; pickables.push(o); } });
       floor1Group.add(sofa);
+      heroPropsLoaded.push('prop_sectional');
     } catch (e) { console.warn('prop_sectional load skipped:', e.message); }
 
-    // 4) Sculpted Gnarled Mossy Florida Live Oaks (Meshy-7.5 Trunk/Roots/Moss + Lush Leaf Canopy)
+    // 4) Sculpted Gnarled Mossy Florida Live Oaks (Trunk/Roots/Moss + Lush Leaf Canopy)
     try {
       const g = await parseGlbSafe('./models/props/prop_live_oak.glb');
       fixLoadedPbrProp(g.scene, 0.35);
@@ -1125,6 +1131,7 @@ export function buildKnightHouseScene(scene, renderer) {
         treeWrap.rotation.y = ry;
         root.add(treeWrap);
       }
+      heroPropsLoaded.push('prop_live_oak');
     } catch (e) { console.warn('prop_live_oak load skipped:', e.message); }
 
     // 5) Wave 4 Tripo H3.5 Hero Party Props (Pro DJ Booth, Travertine Firepit, UCF Beer Pong Table)
@@ -1134,9 +1141,10 @@ export function buildKnightHouseScene(scene, renderer) {
       const djHero = normalizePropToSize(g.scene, 1.95, 'max');
       djHero.position.set(0.35, 0.20, -4.65);
       djHero.rotation.y = Math.PI;
-      djHero.traverse(o => { if (o.isMesh) { o.name = 'Knight House DJ Booth'; pickables.push(o); } });
+      djHero.traverse(o => { if (o.isMesh) { o.name = 'Knight House DJ Booth'; o.userData.khAction = { kind: 'launch_minigame', game: 'dj_booth', label: 'Hop on the DJ Decks' }; pickables.push(o); } });
       djBooth.visible = false;
       floor1Group.add(djHero);
+      heroPropsLoaded.push('prop_dj_booth');
     } catch (e) { console.warn('prop_dj_booth load skipped:', e.message); }
 
     try {
@@ -1144,9 +1152,10 @@ export function buildKnightHouseScene(scene, renderer) {
       fixLoadedPbrProp(g.scene, 0.55);
       const fpHero = normalizePropToSize(g.scene, 2.15, 'max');
       fpHero.position.set(-4.2, 0.08, -14.2);
-      fpHero.traverse(o => { if (o.isMesh) { o.name = 'Backyard Stone Firepit'; pickables.push(o); } });
+      fpHero.traverse(o => { if (o.isMesh) { o.name = 'Backyard Stone Firepit'; o.userData.khAction = { kind: 'world_action', reactionType: 'started_chant', label: 'Rally Around the Firepit' }; pickables.push(o); } });
       firepitRing.visible = false;
       root.add(fpHero);
+      heroPropsLoaded.push('prop_firepit');
     } catch (e) { console.warn('prop_firepit load skipped:', e.message); }
 
     try {
@@ -1155,17 +1164,75 @@ export function buildKnightHouseScene(scene, renderer) {
       const pongHero = normalizePropToSize(g.scene, 2.45, 'max');
       pongHero.position.set(8.6, 0.20, 2.4);
       pongHero.rotation.y = Math.PI / 2;
-      pongHero.traverse(o => { if (o.isMesh) { o.name = 'Garage Beer-Pong Table'; pickables.push(o); } });
+      pongHero.traverse(o => { if (o.isMesh) { o.name = 'Garage Beer-Pong Table'; o.userData.khAction = { kind: 'launch_minigame', game: 'beer_pong', label: 'Play Garage Beer Pong' }; pickables.push(o); } });
       pongFallbackGroup.visible = false;
       floor1Group.add(pongHero);
+      heroPropsLoaded.push('prop_pong_table');
     } catch (e) { console.warn('prop_pong_table load skipped:', e.message); }
+
+    // 6) Phase 1 Tripo H3.5 Interactive World Props (Shot Tray, Lanai Party Cooler, Firepit Adirondacks)
+    try {
+      const g = await parseGlbSafe('./models/props/prop_shot_tray.glb');
+      fixLoadedPbrProp(g.scene, 0.75);
+      const trayHero = normalizePropToSize(g.scene, 0.52, 'max');
+      trayHero.position.set(3.8, 0.96, -0.55);
+      trayHero.traverse(o => {
+        if (o.isMesh) {
+          o.name = 'Kitchen Island Shot Tray';
+          o.userData.khAction = { kind: 'world_action', reactionType: 'made_shots', label: 'Pour a Round of Shots' };
+          pickables.push(o);
+        }
+      });
+      floor1Group.add(trayHero);
+      heroPropsLoaded.push('prop_shot_tray');
+    } catch (e) { console.warn('prop_shot_tray load skipped:', e.message); }
+
+    try {
+      const g = await parseGlbSafe('./models/props/prop_cooler.glb');
+      fixLoadedPbrProp(g.scene, 0.72);
+      const coolerHero = normalizePropToSize(g.scene, 0.96, 'max');
+      coolerHero.position.set(2.4, 0.08, -10.8);
+      coolerHero.rotation.y = -0.35;
+      coolerHero.traverse(o => {
+        if (o.isMesh) {
+          o.name = 'Lanai Party Cooler';
+          o.userData.khAction = { kind: 'world_action', reactionType: 'bought_round', label: 'Grab Drinks from Cooler' };
+          pickables.push(o);
+        }
+      });
+      lanaiCooler.visible = false;
+      root.add(coolerHero);
+      heroPropsLoaded.push('prop_cooler');
+    } catch (e) { console.warn('prop_cooler load skipped:', e.message); }
+
+    try {
+      const g = await parseGlbSafe('./models/props/prop_adirondack.glb');
+      fixLoadedPbrProp(g.scene, 0.55);
+      const baseChair = normalizePropToSize(g.scene, 0.92, 'y');
+      for (let ai = 0; ai < 4; ai++) {
+        const ang = ai * (Math.PI * 0.5) + 0.48;
+        const ch = baseChair.clone(true);
+        ch.position.set(-4.2 + Math.cos(ang) * 2.25, 0.08, -14.2 + Math.sin(ang) * 2.25);
+        ch.lookAt(-4.2, 0.35, -14.2);
+        ch.traverse(o => {
+          if (o.isMesh) {
+            o.name = 'Firepit Adirondack Chair';
+            o.userData.khAction = { kind: 'world_action', reactionType: 'joined_smoke_circle', label: 'Sit by the Firepit' };
+            pickables.push(o);
+          }
+        });
+        root.add(ch);
+      }
+      adirondackFallbackGroup.visible = false;
+      heroPropsLoaded.push('prop_adirondack');
+    } catch (e) { console.warn('prop_adirondack load skipped:', e.message); }
   }
 
   let houseReady = false;
   const readyPromise = Promise.all([
-    loadHouseShell('./models/house/house_f1.glb', './textures/ao_floor1.jpg', './textures/lm_floor1.jpg', floor1Group, '14431 Floor 1'),
-    loadHouseShell('./models/house/house_f2.glb', './textures/ao_floor2.jpg', './textures/lm_floor2.jpg', floor2Group, '14431 Floor 2'),
-    loadHouseShell('./models/house/house_roof.glb', './textures/ao_roof.jpg', null, roofGroup, '14431 Hip Roof'),
+    loadHouseShell('./models/house/house_f1.glb', './textures/ao_floor1.jpg', './textures/lm_floor1.jpg', floor1Group, 'Floor 1'),
+    loadHouseShell('./models/house/house_f2.glb', './textures/ao_floor2.jpg', './textures/lm_floor2.jpg', floor2Group, 'Floor 2'),
+    loadHouseShell('./models/house/house_roof.glb', './textures/ao_roof.jpg', null, roofGroup, 'Hip Roof'),
     loadHeroProps(),
   ]).then(() => {
     houseReady = true;
@@ -1178,26 +1245,41 @@ export function buildKnightHouseScene(scene, renderer) {
   const clutterGroup = new THREE.Group();
   clutterGroup.name = 'PersistentPartyClutter';
   root.add(clutterGroup);
+  const clutterPickables = [];
 
   function syncClutter(items = []) {
+    if (clutterPickables.length) {
+      const dead = new Set(clutterPickables);
+      for (let i = pickables.length - 1; i >= 0; i--) {
+        if (dead.has(pickables[i])) pickables.splice(i, 1);
+      }
+      clutterPickables.length = 0;
+    }
     while (clutterGroup.children.length) clutterGroup.remove(clutterGroup.children[0]);
+    const tagClutter = (mesh) => {
+      mesh.name = 'Party Mess';
+      mesh.userData.khAction = { kind: 'world_action', reactionType: 'cleaned_up', label: 'Clean Up the Mess' };
+      pickables.push(mesh);
+      clutterPickables.push(mesh);
+      return mesh;
+    };
     for (const item of items) {
       if (item.kind === 'tire_tracks') {
         const trackMat = new THREE.MeshStandardMaterial({color: 0x38281c, roughness: 0.95});
         for (const dx of [-0.75, 0.75]) {
-          const rut = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.03, 5.2), trackMat);
+          const rut = tagClutter(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.03, 5.2), trackMat));
           rut.position.set(item.x + dx, 0.05, item.z);
           rut.rotation.y = 0.22;
           clutterGroup.add(rut);
         }
       } else if (item.kind === 'moved_chair') {
-        const ch = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.3, 1.5), loungerMat);
+        const ch = tagClutter(new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.3, 1.5), loungerMat));
         ch.position.set(item.x, 0.26, item.z);
         ch.rotation.set(0.3, 0.7, 0.45);
         clutterGroup.add(ch);
       } else {
         for (let i = 0; i < 8; i++) {
-          const cup = new THREE.Mesh(cupGeo, cupMat);
+          const cup = tagClutter(new THREE.Mesh(cupGeo, cupMat));
           cup.position.set(item.x + Math.sin(i * 1.9) * 0.85, 0.22, item.z + Math.cos(i * 2.3) * 0.85);
           cup.rotation.z = (i % 3 === 0) ? Math.PI / 2 : 0;
           clutterGroup.add(cup);
@@ -1493,6 +1575,7 @@ export function buildKnightHouseScene(scene, renderer) {
     floor2Group,
     roofGroup,
     pickables,
+    heroPropsLoaded,
     applyLighting,
     syncClutter,
     syncForensicEvidence,
