@@ -29,7 +29,7 @@ export const DIRECTOR_TO_ACTOR = {
   joey: 'crew_guy2',
   brittany: 'crew_girl1',
   sean: 'crew_guy6',
-  timmy: 'sister_b',
+  rachel_main: 'sister_b',
 };
 
 export const ACTOR_TO_DIRECTOR = Object.fromEntries(
