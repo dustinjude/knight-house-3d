@@ -16,6 +16,7 @@ import {createPartyTimeline} from './party-timeline.mjs';
 import {createNpcChatEngine} from './npc-chat.mjs';
 import {NIGHT_SLOTS, INITIAL_MESSAGES, reactionMessagesForAction, evaluateNightEnding} from './group-chat.mjs';
 import {createDirector3DBridge} from './director-bridge.mjs';
+import {createDowntownVenues, normalize3dVenueId, VENUE_CAMERA_PRESETS, VENUE_STAGE_SLOTS} from './venues-3d.mjs';
 
 const qs = new URLSearchParams(location.search);
 if (qs.get('clean') === '1') document.body.classList.add('clean');
@@ -113,6 +114,11 @@ const initialPins = await initBackend();
 if (!Array.isArray(gameState.completedScenes)) gameState.completedScenes = [];
 
 const world = buildKnightHouseScene(scene, renderer);
+const venues3d = createDowntownVenues(scene);
+let activeVenue3d = 'knight_house';
+let activeHotspot = null;
+let twoShotActive = false;
+const hotspotPromptEl = document.getElementById('hotspotPrompt');
 for (const pin of initialPins) world.addPinMarker(pin);
 world.syncClutter(gameState.clutter || []);
 
@@ -620,6 +626,208 @@ function setVenueBackdrop({ active = false, src = '', tint = null } = {}) {
   }
 }
 
+function setVenueStage(venueId = 'knight_house') {
+  const next = normalize3dVenueId(venueId);
+  const changed = next !== activeVenue3d;
+  activeVenue3d = next;
+  venues3d.setActiveVenue(next);
+  const isHouse = next === 'knight_house';
+  world.root.visible = isHouse;
+  if (grizzly?.group) grizzly.group.visible = isHouse;
+  if (!isHouse) {
+    setVenueBackdrop({ active: false });
+    world.setCutaway(0);
+    syncCutawayBtn(0);
+    player.droneMode = false;
+    setLighting('11PM_Rager_Night');
+    const preset = VENUE_CAMERA_PRESETS[next];
+    if (preset && (changed || manualMode)) {
+      cameraGoal = null;
+      player.pos.set(...preset.pos);
+      const look = new THREE.Vector3(...preset.look);
+      const dir = look.sub(player.pos).normalize();
+      player.yaw = Math.atan2(-dir.x, -dir.z);
+      player.pitch = Math.asin(Math.max(-0.92, Math.min(0.85, dir.y)));
+      syncCamera();
+    }
+    // Stage loaded cast onto the 3D downtown venue slots if not already positioned there
+    const cfg = VENUE_STAGE_SLOTS[next];
+    if (cfg && changed) {
+      const loaded = [...castActors.values()].filter((a) => a.loaded);
+      const assignments = loaded.slice(0, cfg.slots.length).map((a, idx) => {
+        const pos = cfg.slots[idx];
+        const peer = cfg.slots[(idx + 1) % Math.min(loaded.length, cfg.slots.length)] || cfg.lookAt;
+        return { actorId: a.id, pos, lookAt: peer };
+      });
+      stageCastForRoom(assignments);
+    }
+  } else if (changed) {
+    glideToRoom('pool', 0.8);
+  }
+  if (manualMode) renderer.render(scene, camera);
+  return activeVenue3d;
+}
+
+function focusChoiceTwoShot(actorIds = [], { duration = 0.82, immediate = false } = {}) {
+  const loaded = (actorIds || [])
+    .map((id) => castActors.get(id))
+    .filter((a) => a && a.loaded && a.group.visible);
+  if (!loaded.length) {
+    for (const a of castActors.values()) {
+      if (a.loaded && a.group.visible) {
+        loaded.push(a);
+        if (loaded.length >= 2) break;
+      }
+    }
+  }
+  if (!loaded.length) return false;
+  const a1 = loaded[0];
+  const a2 = loaded[1] || null;
+  let mid;
+  let toPos;
+  if (a2) {
+    // Position the two actors in a tight conversational face-to-face beat (~1.35m apart)
+    const center = a1.group.position.clone().add(a2.group.position).multiplyScalar(0.5);
+    const axis = a2.group.position.clone().sub(a1.group.position);
+    axis.y = 0;
+    if (axis.lengthSq() < 0.04) axis.set(1, 0, 0);
+    axis.normalize();
+    const halfSpan = 0.68;
+    a1.staged = true;
+    a2.staged = true;
+    a1.group.position.set(center.x - axis.x * halfSpan, a1.group.position.y, center.z - axis.z * halfSpan);
+    a2.group.position.set(center.x + axis.x * halfSpan, a2.group.position.y, center.z + axis.z * halfSpan);
+    a1.group.rotation.y = Math.atan2(axis.x, axis.z);
+    a2.group.rotation.y = Math.atan2(-axis.x, -axis.z);
+    if (a1.actions?.Idle && a1.activeAnim !== 'Idle') setActorAnim(a1, 'Idle', a1.phase);
+    if (a2.actions?.Idle && a2.activeAnim !== 'Idle') setActorAnim(a2, 'Idle', a2.phase + 0.35);
+
+    const perp = new THREE.Vector3(-axis.z, 0, axis.x).normalize();
+    // Pick the camera side closer to the current camera so we don't clip behind walls
+    const curSide = player.pos.clone().sub(center);
+    if (curSide.dot(perp) < 0) perp.negate();
+    const baseY = Math.max(a1.group.position.y, a2.group.position.y);
+    mid = new THREE.Vector3(center.x, baseY + 1.44, center.z);
+    toPos = new THREE.Vector3(
+      center.x + perp.x * 2.15 + axis.x * 0.42,
+      baseY + 1.54,
+      center.z + perp.z * 2.15 + axis.z * 0.42,
+    );
+  } else {
+    const fwd = new THREE.Vector3(Math.sin(a1.group.rotation.y), 0, Math.cos(a1.group.rotation.y)).normalize();
+    const baseY = a1.group.position.y;
+    mid = new THREE.Vector3(a1.group.position.x, baseY + 1.46, a1.group.position.z);
+    toPos = new THREE.Vector3(
+      a1.group.position.x + fwd.x * 1.85,
+      baseY + 1.56,
+      a1.group.position.z + fwd.z * 1.85,
+    );
+  }
+  const dir = mid.clone().sub(toPos).normalize();
+  const toYaw = Math.atan2(-dir.x, -dir.z);
+  const toPitch = Math.asin(Math.max(-0.85, Math.min(0.75, dir.y)));
+  world.setCutaway(0);
+  syncCutawayBtn(0);
+  player.droneMode = false;
+  twoShotActive = true;
+  if (manualMode || immediate || duration <= 0.05) {
+    cameraGoal = null;
+    player.pos.copy(toPos);
+    player.yaw = toYaw;
+    player.pitch = toPitch;
+    syncCamera();
+    if (manualMode) renderer.render(scene, camera);
+  } else {
+    cameraGoal = {
+      fromPos: player.pos.clone(),
+      fromYaw: player.yaw,
+      fromPitch: player.pitch,
+      toPos,
+      toYaw,
+      toPitch,
+      t: 0,
+      duration,
+    };
+  }
+  return true;
+}
+
+function clearChoiceTwoShot() {
+  twoShotActive = false;
+}
+
+function getAllActivePickables() {
+  return activeVenue3d === 'knight_house' ? world.pickables : venues3d.pickables;
+}
+
+function triggerHotspotAction(act) {
+  if (!act) return;
+  if (embeddedInShell) {
+    if (act.kind === 'launch_minigame') {
+      directorBridge?.postToShell?.({ type: 'launch_minigame', game: act.game, label: act.label });
+    } else if (act.kind === 'heat_check') {
+      directorBridge?.postToShell?.({ type: 'heat_check', mode: act.mode || null, label: act.label });
+    } else if (act.kind === 'forensic_clue') {
+      directorBridge?.markForensicClueCleaned?.(act.clueId);
+      directorBridge?.postToShell?.({
+        type: 'forensic_clue',
+        clueId: act.clueId,
+        title: act.title,
+        detail: act.detail,
+        reactionType: act.reactionType || 'cleaned_up',
+        label: act.label,
+      });
+    } else {
+      directorBridge?.postToShell?.({ type: 'world_action', reactionType: act.reactionType, label: act.label });
+    }
+  } else {
+    if (act.kind === 'launch_minigame' && act.game === 'beer_pong') {
+      document.getElementById('btnPong')?.click();
+    } else if (act.kind === 'forensic_clue') {
+      directorBridge?.markForensicClueCleaned?.(act.clueId);
+      showToast(`🔍 ${act.title}`, act.detail || 'Clue logged and cleaned up.', 'Morning Forensics', 'CLEARED');
+    } else {
+      showToast(act.label || 'Hotspot', 'Walkable 3D hotspot triggered.', 'Knight House', '3D');
+    }
+  }
+}
+
+if (hotspotPromptEl) {
+  hotspotPromptEl.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (activeHotspot?.action) triggerHotspotAction(activeHotspot.action);
+  });
+}
+
+function updateHotspotProximity() {
+  if (!hotspotPromptEl) return;
+  if (venueBackdropActive || twoShotActive) {
+    activeHotspot = null;
+    hotspotPromptEl.hidden = true;
+    return;
+  }
+  const exploreOn = document.body.classList.contains('explore-on');
+  const pool = activeVenue3d === 'knight_house' ? (world.getHotspots?.() || []) : (venues3d.getHotspots?.() || []);
+  let nearest = null;
+  let bestDist = exploreOn ? 3.4 : 2.6;
+  for (const hs of pool) {
+    const d = Math.hypot(player.pos.x - hs.pos.x, player.pos.z - hs.pos.z);
+    if (d < bestDist) {
+      bestDist = d;
+      nearest = hs;
+    }
+  }
+  activeHotspot = nearest;
+  if (!nearest) {
+    hotspotPromptEl.hidden = true;
+    return;
+  }
+  const keyBadge = document.createElement('kbd');
+  keyBadge.textContent = 'E';
+  hotspotPromptEl.replaceChildren(keyBadge, document.createTextNode(nearest.action.label));
+  hotspotPromptEl.hidden = false;
+}
+
 function stageCastForRoom(assignments = []) {
   const assignedIds = new Set();
   for (const item of assignments) {
@@ -916,7 +1124,7 @@ canvas.addEventListener('pointermove', e => {
       return;
     }
   }
-  const propHits = raycaster.intersectObjects(world.pickables, true);
+  const propHits = raycaster.intersectObjects(getAllActivePickables(), true);
   if (propHits.length) {
     const info = resolvePickAction(propHits[0].object);
     if (info?.action) {
@@ -969,21 +1177,24 @@ canvas.addEventListener('pointerup', e => {
           } else {
             interactWithCast(hitActor.id);
           }
-        } else if (embeddedInShell) {
-          const propHits = raycaster.intersectObjects(world.pickables, true);
+        } else {
+          const propHits = raycaster.intersectObjects(getAllActivePickables(), true);
           const picked = propHits.length ? resolvePickAction(propHits[0].object) : null;
-          if (picked?.action) {
-            const act = picked.action;
-            if (act.kind === 'launch_minigame') {
-              directorBridge?.postToShell?.({ type: 'launch_minigame', game: act.game, label: act.label });
-            } else {
-              directorBridge?.postToShell?.({ type: 'world_action', reactionType: act.reactionType, label: act.label });
-            }
-          }
+          if (picked?.action) triggerHotspotAction(picked.action);
         }
       }
     }
     lookTouchId = null;
+  }
+});
+
+window.addEventListener('keydown', (e) => {
+  if (e.key.toLowerCase() !== 'e' || e.ctrlKey || e.metaKey || e.altKey) return;
+  const tag = e.target?.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  if (activeHotspot?.action) {
+    e.preventDefault();
+    triggerHotspotAction(activeHotspot.action);
   }
 });
 
@@ -2830,6 +3041,9 @@ function stepFrame(dt) {
     }
   }
 
+  venues3d.update(elapsed);
+  updateHotspotProximity();
+
   pinDebugger.recordSample(performance.now(), {
     playerPos: [Number(player.pos.x.toFixed(2)), Number(player.pos.y.toFixed(2)), Number(player.pos.z.toFixed(2))],
     yaw: Number(player.yaw.toFixed(2)),
@@ -2866,11 +3080,13 @@ function setExploreMode(on) {
   const active = Boolean(on);
   document.body.classList.toggle('explore-on', active);
   if (active) {
+    twoShotActive = false;
     cameraGoal = null;
     player.droneMode = false;
     if (tourActive) toggleCinematicTour(false);
     markUserCameraControl();
   }
+  updateHotspotProximity();
 }
 
 function captureSnapData() {
@@ -2941,9 +3157,12 @@ directorBridge = createDirector3DBridge({
   glideToRoom,
   stageCastForRoom,
   setVenueBackdrop,
+  setVenueStage,
+  focusChoiceTwoShot,
+  clearChoiceTwoShot,
   setExploreMode,
   captureSnap: captureSnapData,
-  canAutoCamera: () => performance.now() - lastUserCamAt > 10000,
+  canAutoCamera: () => !document.body.classList.contains('explore-on') && performance.now() - lastUserCamAt > 10000,
 });
 directorBridge.connect();
 
@@ -2955,7 +3174,15 @@ window.__kh = {
   glideToRoom,
   stageCastForRoom,
   setVenueBackdrop,
+  setVenueStage,
+  getActiveVenue3d: () => activeVenue3d,
+  focusChoiceTwoShot,
+  clearChoiceTwoShot,
   setExploreMode,
+  setForensicsMode(on) { directorBridge?.setForensicsMode?.(Boolean(on)); renderer.render(scene, camera); },
+  getActiveHotspot: () => activeHotspot?.action || null,
+  triggerActiveHotspot: () => { if (activeHotspot?.action) triggerHotspotAction(activeHotspot.action); },
+  isSheriffCruiserVisible: () => Boolean(world.isSheriffCruiserVisible?.()),
   captureSnapData,
   setHeatLevel(s) { world.setHeatLevel?.(s); },
   setPose(x, y, z, lx, ly, lz) {
@@ -2968,6 +3195,7 @@ window.__kh = {
     player.pitch = Math.asin(Math.max(-0.92, Math.min(0.85, dir.y)));
     syncCamera();
     camera.updateMatrixWorld(true);
+    updateHotspotProximity();
     updateSpeechBubbles();
     refreshMinimap();
     renderer.render(scene, camera);

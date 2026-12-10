@@ -1048,6 +1048,130 @@ export function buildKnightHouseScene(scene, renderer) {
   dramaSpotLight.position.set(-1.0, 4.4, -10.5);
   root.add(dramaSpotLight);
 
+  // =========================================================================
+  // 3B. 3D SHERIFF PATROL CRUISER (PULLS UP TO CURB AT 4-5 WANTED STARS)
+  // =========================================================================
+  const sheriffCruiser = new THREE.Group();
+  sheriffCruiser.name = 'OrangeCountySheriffCruiser';
+  const cruiserAction = { kind: 'heat_check', mode: 'bluff', label: '🚔 Sheriff Cruiser · Porch Bluff (Heat Check)' };
+  const cruiserBlackMat = new THREE.MeshStandardMaterial({ color: 0x10141c, roughness: 0.28, metalness: 0.45 });
+  const cruiserWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.30, metalness: 0.25 });
+  const cruiserGoldMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.32, metalness: 0.65 });
+  const cruiserGlassMat = new THREE.MeshStandardMaterial({ color: 0x0b1220, roughness: 0.12, metalness: 0.85 });
+  const cruiserTireMat = new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.88 });
+  const cruiserRimMat = new THREE.MeshStandardMaterial({ color: 0xb8c4d4, roughness: 0.25, metalness: 0.85 });
+  const cruiserRedBarMat = new THREE.MeshStandardMaterial({ color: 0xff1b3a, emissive: 0xff1b3a, emissiveIntensity: 0.2, roughness: 0.15 });
+  const cruiserBlueBarMat = new THREE.MeshStandardMaterial({ color: 0x1b7cff, emissive: 0x1b7cff, emissiveIntensity: 0.2, roughness: 0.15 });
+  const cruiserHeadMat = new THREE.MeshStandardMaterial({ color: 0xfff3d6, emissive: 0xfff3d6, emissiveIntensity: 1.4, roughness: 0.2 });
+  const cruiserTailMat = new THREE.MeshStandardMaterial({ color: 0xff2233, emissive: 0xff1122, emissiveIntensity: 1.2, roughness: 0.2 });
+
+  const tagCruiser = (mesh) => {
+    mesh.name = cruiserAction.label;
+    mesh.userData.khAction = cruiserAction;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    pickables.push(mesh);
+    return mesh;
+  };
+  // Lower chassis (black front/rear + white middle patrol doors + gold sheriff stripe)
+  const crFront = tagCruiser(new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.56, 1.55), cruiserBlackMat));
+  crFront.position.set(0, 0.52, 1.62);
+  sheriffCruiser.add(crFront);
+  const crMid = tagCruiser(new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.58, 1.85), cruiserWhiteMat));
+  crMid.position.set(0, 0.53, -0.05);
+  sheriffCruiser.add(crMid);
+  const crStripe = new THREE.Mesh(new THREE.BoxGeometry(1.97, 0.12, 1.86), cruiserGoldMat);
+  crStripe.position.set(0, 0.55, -0.05);
+  sheriffCruiser.add(crStripe);
+  const crRear = tagCruiser(new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.58, 1.45), cruiserBlackMat));
+  crRear.position.set(0, 0.53, -1.68);
+  sheriffCruiser.add(crRear);
+  // Cabin & tinted windows
+  const crCabin = tagCruiser(new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.56, 2.25), cruiserWhiteMat));
+  crCabin.position.set(0, 1.06, -0.18);
+  sheriffCruiser.add(crCabin);
+  const crGlass = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.42, 2.10), cruiserGlassMat);
+  crGlass.position.set(0, 1.06, -0.18);
+  sheriffCruiser.add(crGlass);
+  // Front steel push-bumper (bullbar)
+  for (const bx of [-0.46, 0.46]) {
+    const upright = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.52, 0.12), cruiserBlackMat);
+    upright.position.set(bx, 0.52, 2.48);
+    sheriffCruiser.add(upright);
+  }
+  const bullCross = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.08, 0.10), cruiserBlackMat);
+  bullCross.position.set(0, 0.62, 2.50);
+  sheriffCruiser.add(bullCross);
+  // Roof lightbar (red left, white center, blue right)
+  const barBase = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.06, 0.26), cruiserBlackMat);
+  barBase.position.set(0, 1.37, -0.05);
+  sheriffCruiser.add(barBase);
+  const barRed = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.12, 0.24), cruiserRedBarMat);
+  barRed.position.set(-0.38, 1.44, -0.05);
+  sheriffCruiser.add(barRed);
+  const barBlue = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.12, 0.24), cruiserBlueBarMat);
+  barBlue.position.set(0.38, 1.44, -0.05);
+  sheriffCruiser.add(barBlue);
+  // Headlights & Taillights
+  for (const hx of [-0.66, 0.66]) {
+    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.12, 0.06), cruiserHeadMat);
+    hl.position.set(hx, 0.58, 2.41);
+    sheriffCruiser.add(hl);
+    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.12, 0.06), cruiserTailMat);
+    tl.position.set(hx, 0.62, -2.41);
+    sheriffCruiser.add(tl);
+  }
+  // 4 Wheels
+  const wheelGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.24, 16).rotateZ(Math.PI / 2);
+  const hubGeo = new THREE.CylinderGeometry(0.18, 0.18, 0.26, 12).rotateZ(Math.PI / 2);
+  for (const [wx, wz] of [[-0.92, 1.42], [0.92, 1.42], [-0.92, -1.48], [0.92, -1.48]]) {
+    const w = new THREE.Mesh(wheelGeo, cruiserTireMat);
+    w.position.set(wx, 0.34, wz);
+    sheriffCruiser.add(w);
+    const hub = new THREE.Mesh(hubGeo, cruiserRimMat);
+    hub.position.set(wx, 0.34, wz);
+    sheriffCruiser.add(hub);
+  }
+  sheriffCruiser.position.set(24.0, 0.04, 16.4);
+  sheriffCruiser.rotation.y = -Math.PI * 0.48;
+  sheriffCruiser.visible = false;
+  root.add(sheriffCruiser);
+  let cruiserProgress = 0; // 0 = offscreen, 1 = parked at curb
+
+  // =========================================================================
+  // 3C. WALKABLE 3D HOUSE HOTSPOTS (EXPLORE PROXIMITY + CLICK TO LAUNCH)
+  // =========================================================================
+  const hotspotGroup = new THREE.Group();
+  hotspotGroup.name = 'WalkableHouseHotspots';
+  root.add(hotspotGroup);
+  const houseHotspots = [];
+  const HOTSPOT_DEFS = [
+    { id: 'front_door_bluff', pos: [-2.6, 0.22, 6.2], color: 0xff2b4a, action: { kind: 'heat_check', mode: 'bluff', label: '🚔 Front Door · Deputy Knock (Porch Bluff)' } },
+    { id: 'garage_pong', pos: [8.6, 0.22, 2.4], color: 0x2de2e6, action: { kind: 'launch_minigame', game: 'beer_pong', label: '🏓 Garage Table · Play Beer Pong' } },
+    { id: 'living_dj', pos: [0.35, 0.22, -4.65], color: 0xff3d9a, action: { kind: 'launch_minigame', game: 'dj_booth', label: '🎧 DJ Booth · Take the Decks' } },
+    { id: 'pool_stunt', pos: [-1.0, 0.22, -11.2], color: 0xffb347, action: { kind: 'heat_check', mode: 'dare', label: '🌊 Pool Deck · Send It Stunt (Heat Check)' } },
+    { id: 'kitchen_leak', pos: [3.6, 0.22, -0.4], color: 0xb48cff, action: { kind: 'heat_check', mode: 'leak', label: '📱 Kitchen Island · Intercept Leak (Heat Check)' } },
+  ];
+  for (const def of HOTSPOT_DEFS) {
+    const hg = new THREE.Group();
+    hg.position.set(def.pos[0], def.pos[1], def.pos[2]);
+    const ringMat = new THREE.MeshBasicMaterial({ color: def.color, transparent: true, opacity: 0.72, side: THREE.DoubleSide });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.56, 28).rotateX(-Math.PI / 2), ringMat);
+    ring.position.y = 0.03;
+    ring.name = def.action.label;
+    ring.userData.khAction = def.action;
+    hg.add(ring);
+    const orbMat = new THREE.MeshStandardMaterial({ color: def.color, emissive: def.color, emissiveIntensity: 1.35, roughness: 0.2 });
+    const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.12, 0), orbMat);
+    orb.position.y = 1.24;
+    orb.name = def.action.label;
+    orb.userData.khAction = def.action;
+    hg.add(orb);
+    hotspotGroup.add(hg);
+    pickables.push(ring, orb);
+    houseHotspots.push({ id: def.id, group: hg, ring, orb, ringMat, orbMat, pos: new THREE.Vector3(...def.pos), action: def.action });
+  }
+
   // Florida Queen Palms
   const palms = [];
   for (const [idx, px, pz] of [[1, -10.2, 13.0], [2, 14.4, -15.5], [3, -13.2, -16.2]]) {
@@ -1303,10 +1427,20 @@ export function buildKnightHouseScene(scene, renderer) {
   forensicGroup.name = 'MorningAfterForensicEvidence';
   root.add(forensicGroup);
   const forensicRings = [];
+  const forensicPickables = [];
+  const forensicHotspots = [];
 
   function syncForensicEvidence(evidenceList = [], active = false) {
+    if (forensicPickables.length) {
+      const dead = new Set(forensicPickables);
+      for (let i = pickables.length - 1; i >= 0; i--) {
+        if (dead.has(pickables[i])) pickables.splice(i, 1);
+      }
+      forensicPickables.length = 0;
+    }
     while (forensicGroup.children.length) forensicGroup.remove(forensicGroup.children[0]);
     forensicRings.length = 0;
+    forensicHotspots.length = 0;
     if (!active) return;
 
     const pizzaMat = new THREE.MeshStandardMaterial({color: 0xe6d3b3, roughness: 0.72});
@@ -1320,9 +1454,26 @@ export function buildKnightHouseScene(scene, renderer) {
       if (ev.cleaned) continue;
       const g = new THREE.Group();
       g.position.set(ev.pos[0], ev.pos[1], ev.pos[2]);
+      const evAction = {
+        kind: 'forensic_clue',
+        clueId: ev.id,
+        title: ev.title,
+        detail: ev.detail || ev.summary || '',
+        reactionType: 'cleaned_up',
+        label: `🔍 Forensics · ${ev.title}`,
+      };
+      const tagEv = (mesh) => {
+        mesh.name = evAction.label;
+        mesh.userData.khAction = evAction;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        pickables.push(mesh);
+        forensicPickables.push(mesh);
+        return mesh;
+      };
 
       if (ev.kind === 'pizza') {
-        const box = tag(new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.06, 0.46), pizzaMat), ev.title);
+        const box = tagEv(new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.06, 0.46), pizzaMat));
         box.position.y = 0.36;
         box.rotation.y = 0.35;
         g.add(box);
@@ -1332,48 +1483,49 @@ export function buildKnightHouseScene(scene, renderer) {
         g.add(logo);
       } else if (ev.kind === 'cups') {
         for (let i = 0; i < 6; i++) {
-          const cup = tag(new THREE.Mesh(cupGeo, cupMat), ev.title);
+          const cup = tagEv(new THREE.Mesh(cupGeo, cupMat));
           cup.position.set((i - 2.5) * 0.14, 0.06, Math.sin(i * 1.4) * 0.16);
           cup.rotation.z = i % 2 === 0 ? Math.PI * 0.42 : 0;
           g.add(cup);
         }
       } else if (ev.kind === 'note') {
-        const pad = tag(new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.04, 0.24), noteMat), ev.title);
+        const pad = tagEv(new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.04, 0.24), noteMat));
         pad.position.y = 0.12;
         pad.rotation.y = -0.3;
         g.add(pad);
       } else if (ev.kind === 'hoa') {
         const rutMat = new THREE.MeshStandardMaterial({color: 0x3b2a1e, roughness: 0.96});
         for (const dx of [-0.55, 0.55]) {
-          const rut = tag(new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.04, 3.6), rutMat), ev.title);
+          const rut = tagEv(new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.04, 3.6), rutMat));
           rut.position.set(dx, -0.08, 0);
           rut.rotation.y = 0.15;
           g.add(rut);
         }
-        const env = tag(new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.05, 0.18), noteMat), ev.title);
+        const env = tagEv(new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.05, 0.18), noteMat));
         env.position.set(0, 0.18, 0);
         g.add(env);
       } else {
-        const jkt = tag(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.12, 0.34), jacketMat), ev.title);
+        const jkt = tagEv(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.12, 0.34), jacketMat));
         jkt.position.y = 0.14;
         jkt.rotation.y = 0.5;
         g.add(jkt);
       }
 
       // Floating glowing clue ring + spinning diamond beacon
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.025, 8, 24).rotateX(Math.PI / 2), beaconMat);
+      const ring = tagEv(new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.025, 8, 24).rotateX(Math.PI / 2), beaconMat));
       ring.position.y = 1.05;
       ring.userData.baseY = 1.05;
       g.add(ring);
       forensicRings.push(ring);
 
-      const diamond = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), coreMat);
+      const diamond = tagEv(new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), coreMat));
       diamond.position.y = 1.22;
       diamond.userData.baseY = 1.22;
       g.add(diamond);
       forensicRings.push(diamond);
 
       forensicGroup.add(g);
+      forensicHotspots.push({ id: `clue_${ev.id}`, pos: new THREE.Vector3(ev.pos[0], ev.pos[1], ev.pos[2]), action: evAction });
     }
   }
 
@@ -1579,10 +1731,13 @@ export function buildKnightHouseScene(scene, renderer) {
       confettiGeo.attributes.position.needsUpdate = true;
     }
 
-    // 3+ Star Wanted Sheriff Cruiser Red/Blue Curb Strobes + Backyard Drama Spotlight
+    // 3+ Star Wanted Sheriff Cruiser Red/Blue Curb Strobes + 4-5 Star 3D Patrol Cruiser + Backyard Drama Spotlight
     const stars = Number(heatState.stars || 0);
-    if (stars >= 3 || Number(heatState.houseHeat || 0) >= 44) {
-      const phase = Math.sin(elapsed * 14.5) > 0;
+    const heatVal = Number(heatState.houseHeat || 0);
+    const strobeOn = stars >= 3 || heatVal >= 44;
+    const cruiserActive = stars >= 4 || heatVal >= 62;
+    const phase = Math.sin(elapsed * 14.5) > 0;
+    if (strobeOn) {
       const amp = stars >= 5 ? 6.5 : stars >= 4 ? 4.8 : 2.6;
       policeRedLight.intensity = phase ? amp : 0.15;
       policeBlueLight.intensity = phase ? 0.15 : amp;
@@ -1590,6 +1745,42 @@ export function buildKnightHouseScene(scene, renderer) {
       policeRedLight.intensity = 0;
       policeBlueLight.intensity = 0;
     }
+
+    // Smoothly pull Sheriff patrol cruiser up to the cul-de-sac curb at 4-5 stars
+    const targetCruiser = cruiserActive ? 1 : 0;
+    const stepRate = Math.min(1, dt * 1.45);
+    cruiserProgress += (targetCruiser - cruiserProgress) * stepRate;
+    if (Math.abs(targetCruiser - cruiserProgress) < 0.01) cruiserProgress = targetCruiser;
+    sheriffCruiser.visible = cruiserProgress > 0.02;
+    if (sheriffCruiser.visible) {
+      const ease = 1 - Math.pow(1 - cruiserProgress, 3);
+      sheriffCruiser.position.x = 24.0 + (5.2 - 24.0) * ease;
+      sheriffCruiser.position.z = 16.4;
+      policeRedLight.position.set(sheriffCruiser.position.x - 0.5, 2.0, sheriffCruiser.position.z);
+      policeBlueLight.position.set(sheriffCruiser.position.x + 0.5, 2.0, sheriffCruiser.position.z);
+      cruiserRedBarMat.emissiveIntensity = phase ? 4.2 : 0.25;
+      cruiserBlueBarMat.emissiveIntensity = phase ? 0.25 : 4.2;
+      cruiserHeadMat.emissiveIntensity = phase ? 2.2 : 1.1;
+    } else {
+      policeRedLight.position.set(4.2, 2.1, 15.8);
+      policeBlueLight.position.set(6.4, 2.1, 15.8);
+    }
+
+    // Pulse walkable 3D house hotspots (front door pulses red/blue during 3+ star heat)
+    for (const hs of houseHotspots) {
+      hs.orb.rotation.y = elapsed * 2.1;
+      hs.orb.position.y = 1.22 + Math.sin(elapsed * 3.1 + hs.pos.x) * 0.09;
+      const sc = 1 + Math.sin(elapsed * 3.5 + hs.pos.z) * 0.08;
+      hs.ring.scale.set(sc, sc, 1);
+      if (hs.id === 'front_door_bluff') {
+        const col = strobeOn ? (phase ? 0xff1b3a : 0x1b7cff) : 0xffb347;
+        hs.ringMat.color.setHex(col);
+        hs.orbMat.color.setHex(col);
+        hs.orbMat.emissive.setHex(col);
+        hs.orbMat.emissiveIntensity = strobeOn ? 2.8 : 1.1;
+      }
+    }
+
     const dramaVal = Number(heatState.drama || 0);
     if (dramaVal >= 55) {
       dramaSpotLight.intensity = ((dramaVal - 45) / 55) * (1.2 + Math.sin(elapsed * 3.6) * 0.45);
@@ -1616,7 +1807,21 @@ export function buildKnightHouseScene(scene, renderer) {
         houseHeat: Number(next.houseHeat ?? heatState.houseHeat ?? 0),
         drama: Number(next.drama ?? heatState.drama ?? 0),
       };
+      if (next.immediate) {
+        const on = heatState.stars >= 4 || heatState.houseHeat >= 62;
+        cruiserProgress = on ? 1 : 0;
+        sheriffCruiser.visible = on;
+        sheriffCruiser.position.x = on ? 5.2 : 24.0;
+      }
     },
+    getHotspots() {
+      const list = [...houseHotspots, ...forensicHotspots];
+      if (sheriffCruiser.visible) {
+        list.push({ id: 'sheriff_cruiser', pos: sheriffCruiser.position.clone(), action: cruiserAction });
+      }
+      return list;
+    },
+    isSheriffCruiserVisible: () => sheriffCruiser.visible,
     pulseDjLights,
     setCutaway,
     getCutaway: () => cutawayMode,

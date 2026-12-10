@@ -1,5 +1,6 @@
 // Live SSE & REST Bridge between the 3D WebGL Knight House Scene and the Consequence Director Server (/api/stream).
 // Falls back silently to standalone mode (e.g. static Netlify preview) when /api/state is not serving a Director view.
+import { PLAYABLE_3D_VENUES, normalize3dVenueId, VENUE_STAGE_SLOTS } from './venues-3d.mjs';
 
 export const DIRECTOR_TO_ACTOR = {
   julia: 'julia',
@@ -238,6 +239,9 @@ export function createDirector3DBridge({
   glideToRoom,
   stageCastForRoom,
   setVenueBackdrop,
+  setVenueStage,
+  focusChoiceTwoShot,
+  clearChoiceTwoShot,
   canAutoCamera,
   setExploreMode,
   captureSnap,
@@ -247,11 +251,42 @@ export function createDirector3DBridge({
   let es = null;
   let lastAutoRoom = null;
   let manualRoomOverride = null; // null = 'auto'
+  let manualVenueOverride = null; // null | 'knight_house' | 'chillers_rooftop' | 'wall_st_plaza'
+  let manualForensics = false;
+  let forensicsDayKey = null;
+  const cleanedClueIds = new Set();
+  let lastChoiceKey = null;
   let lastNarrationHint = '';
   const liveSpeech = new Map(); // actorId -> { name, text, until }
 
+  function buildForensicClues(view) {
+    const mess = Number(view?.world?.mess ?? 25);
+    const lastTitle = view?.lastNight?.title || 'last night';
+    const base = [
+      { id: 'f_pizza', kind: 'pizza', pos: [3.4, 0.20, -0.4], title: 'Cold 2 AM Pizza Box', detail: `Left open on the kitchen island after ${lastTitle}.` },
+      { id: 'f_cups', kind: 'cups', pos: [8.4, 0.20, 2.9], title: 'Garage Pong Cup Graveyard', detail: 'Red Solo cups stacked three high beside the garage cooler.' },
+      { id: 'f_note', kind: 'note', pos: [-1.1, 0.20, -2.5], title: 'Mystery Burner Receipt', detail: 'A screenshot note left near the living room aux table.' },
+      { id: 'f_jacket', kind: 'jacket', pos: [-3.4, 0.20, -13.2], title: 'Forgotten Denim Jacket', detail: 'Draped over an Adirondack chair by the backyard firepit.' },
+      { id: 'f_hoa', kind: 'hoa', pos: [3.6, 0.08, 11.4], title: 'Front Lawn Tire Tracks', detail: 'Fresh ruts across the curb grass—clean before Kelsey sees.' },
+    ];
+    const count = manualForensics ? base.length : Math.max(2, Math.min(base.length, Math.ceil(mess / 18)));
+    return base.slice(0, count).map((c) => ({ ...c, cleaned: cleanedClueIds.has(c.id) }));
+  }
+
+  function syncForensics(view) {
+    const dayKey = view?.date?.iso || 'day0';
+    if (dayKey !== forensicsDayKey) {
+      forensicsDayKey = dayKey;
+      cleanedClueIds.clear();
+    }
+    const mess = Number(view?.world?.mess ?? 0);
+    const isDaytime = !view?.scenario && (view?.date?.slot === 'morning' || view?.date?.slot === 'afternoon');
+    const activeForensics = Boolean(manualForensics || (isDaytime && (mess >= 20 || view?.lastNight)));
+    world?.syncForensicEvidence?.(activeForensics ? buildForensicClues(view) : [], activeForensics);
+  }
+
   function pickStagedCast(view, roomKey, hintText) {
-    const cfg = ROOM_STAGE_SLOTS[roomKey] || ROOM_STAGE_SLOTS.pool;
+    const cfg = VENUE_STAGE_SLOTS[roomKey] || ROOM_STAGE_SLOTS[roomKey] || ROOM_STAGE_SLOTS.pool;
     const present = view?.scenario?.present;
     const candidates = (view?.cast || []).filter((c) => {
       if (c.isPet || !DIRECTOR_TO_ACTOR[c.id]) return false;
@@ -285,9 +320,36 @@ export function createDirector3DBridge({
     });
   }
 
+  function pickChoiceActors(view, choice, hintText) {
+    const text = `${choice?.prompt || ''} ${hintText || ''}`.toLowerCase();
+    const present = view?.scenario?.present;
+    const pool = (view?.cast || []).filter((c) => {
+      const actId = DIRECTOR_TO_ACTOR[c.id];
+      if (!actId || c.isPet) return false;
+      const actor = castActors.get(actId);
+      if (!actor?.loaded || !actor.group.visible) return false;
+      return !present || present.includes(c.id);
+    });
+    const matched = pool.filter((c) => {
+      const nm = String(c.name || c.displayName || '').toLowerCase();
+      return nm && text.includes(nm);
+    });
+    const ordered = [...matched, ...pool.filter((c) => !matched.includes(c))];
+    return ordered.slice(0, 2).map((c) => DIRECTOR_TO_ACTOR[c.id]);
+  }
+
   function syncEnvironmentAndStage(view, hintText = '') {
-    const venueId = view?.scenario?.venue?.id || 'knight_house';
-    const backdropSrc = venueId !== 'knight_house' ? (VENUE_BACKDROPS[venueId] || './venues/downtown_orlando.jpg') : '';
+    const rawVenueId = manualVenueOverride || view?.scenario?.venue?.id || 'knight_house';
+    if (PLAYABLE_3D_VENUES.has(rawVenueId)) {
+      const norm = normalize3dVenueId(rawVenueId);
+      setVenueBackdrop?.({ active: false });
+      setVenueStage?.(norm);
+      stageCastForRoom?.(pickStagedCast(view, norm, hintText || lastNarrationHint));
+      return;
+    }
+    setVenueStage?.('knight_house');
+
+    const backdropSrc = rawVenueId !== 'knight_house' ? (VENUE_BACKDROPS[rawVenueId] || './venues/downtown_orlando.jpg') : '';
     if (backdropSrc) {
       setVenueBackdrop?.({ active: true, src: backdropSrc, tint: view?.scenario?.venue?.palette });
       return;
@@ -324,8 +386,9 @@ export function createDirector3DBridge({
       setLighting(preset);
     }
 
-    // Sync persistent 3D house clutter & Wanted Heat / Sheriff Strobes from live world
+    // Sync persistent 3D house clutter, Morning-After 3D Forensics & Wanted Heat / Sheriff Cruiser
     world.syncClutter(clutterForMess(view.world?.mess ?? 0));
+    syncForensics(view);
     const wh = Number(view.world?.houseHeat ?? 0);
     const wd = Number(view.world?.drama ?? 0);
     let stars = wh >= 80 ? 5 : wh >= 62 ? 4 : wh >= 44 ? 3 : wh >= 24 ? 2 : wh >= 10 ? 1 : 0;
@@ -348,10 +411,33 @@ export function createDirector3DBridge({
       }
     }
     if (grizzly?.group) {
-      grizzly.group.visible = presentSet ? presentSet.has('grizzly') || view.scenario?.hosted !== false : true;
+      const isHouseStage = !PLAYABLE_3D_VENUES.has(manualVenueOverride || view?.scenario?.venue?.id || 'knight_house');
+      grizzly.group.visible = isHouseStage && (presentSet ? presentSet.has('grizzly') || view.scenario?.hosted !== false : true);
     }
 
     syncEnvironmentAndStage(view, hintText);
+
+    // Close-up two-shot 3D camera framing during active choice beats
+    const choice = view.scenario?.choice || null;
+    if (choice && choice.prompt) {
+      const cKey = `${view.scenario.id}|${choice.prompt}`;
+      if (cKey !== lastChoiceKey) {
+        lastChoiceKey = cKey;
+        const focusIds = pickChoiceActors(view, choice, hintText || lastNarrationHint);
+        if (focusIds.length && (!canAutoCamera || canAutoCamera()) && !manualRoomOverride) {
+          focusChoiceTwoShot?.(focusIds, { duration: 0.82 });
+          const lead = focusIds[0];
+          const leadMeta = getActorMeta(lead);
+          if (leadMeta) {
+            const snippet = choice.prompt.length > 76 ? `${choice.prompt.slice(0, 73)}…` : choice.prompt;
+            liveSpeech.set(lead, { name: leadMeta.name, text: snippet, until: performance.now() + 7500 });
+          }
+        }
+      }
+    } else if (lastChoiceKey !== null) {
+      lastChoiceKey = null;
+      clearChoiceTwoShot?.();
+    }
 
     // Update top status tag with real 2012-13 calendar date + scenario
     updateMetersUI();
@@ -517,6 +603,18 @@ export function createDirector3DBridge({
           'Heat Check',
           msg.tier === 'crit' ? 'GOLD CRIT' : msg.outcome === 'win' ? 'PASS' : 'BUST',
         );
+      } else if (msg.khDirector === 'venue_stage') {
+        manualVenueOverride = msg.venue && msg.venue !== 'auto' ? msg.venue : null;
+        if (latestView) syncEnvironmentAndStage(latestView, lastNarrationHint);
+        else setVenueStage?.(manualVenueOverride || 'knight_house');
+      } else if (msg.khDirector === 'forensics') {
+        manualForensics = Boolean(msg.on);
+        if (manualForensics) {
+          manualVenueOverride = 'knight_house';
+          setVenueStage?.('knight_house');
+          setLighting('Sunday_Noon_Recovery');
+        }
+        syncForensics(latestView || { date: { iso: 'manual', slot: 'morning' }, world: { mess: 65 } });
       }
     });
   }
@@ -558,6 +656,20 @@ export function createDirector3DBridge({
     getView: () => latestView,
     postToShell,
     getActorMeta,
+    setForensicsMode(on) {
+      manualForensics = Boolean(on);
+      if (manualForensics) {
+        manualVenueOverride = 'knight_house';
+        setVenueStage?.('knight_house');
+        setLighting('Sunday_Noon_Recovery');
+      }
+      syncForensics(latestView || { date: { iso: 'manual', slot: 'morning' }, world: { mess: 65 } });
+    },
+    markForensicClueCleaned(clueId) {
+      if (!clueId) return;
+      cleanedClueIds.add(clueId);
+      syncForensics(latestView || { date: { iso: 'manual', slot: 'morning' }, world: { mess: 65 } });
+    },
     getSpeechForActor(actorId) {
       const hit = liveSpeech.get(actorId);
       if (!hit) return null;
